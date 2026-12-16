@@ -11,6 +11,20 @@ from repopilot.api.schemas import (
     RepairSummary,
 )
 
+from repopilot.api.schemas import (
+    RepairAccepted,
+    RepairCreate,
+)
+
+from repopilot.api.services.repositories import (
+    list_repositories,
+    resolve_repository,
+)
+
+from repopilot.api.services.worker import run_repair_job
+
+from repopilot.api.models import utc_now
+
 
 router = APIRouter(tags=["Repairs"])
 
@@ -138,3 +152,111 @@ def dashboard_stats(request: Request):
                 else None
             ),
         )
+
+
+@router.get("/repositories")
+def get_repositories():
+    return list_repositories()
+
+
+@router.post(
+    "/repairs",
+    response_model=RepairAccepted,
+    status_code=202,
+)
+def create_repair(
+    payload: RepairCreate,
+    request: Request,
+):
+    origin = request.headers.get("origin")
+
+    if origin and origin not in {
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "http://localhost:8000",
+        "http://127.0.0.1:8000",
+    }:
+        raise HTTPException(
+            status_code=403,
+            detail="Origin is not allowed",
+        )
+
+    try:
+        repo_path = resolve_repository(
+            payload.repo_name
+        )
+
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail=str(exc),
+        ) from None
+
+    except FileNotFoundError as exc:
+        raise HTTPException(
+            status_code=404,
+            detail=str(exc),
+        ) from None
+
+    slots = request.app.state.job_slots
+
+    if not slots.acquire(blocking=False):
+        raise HTTPException(
+            status_code=429,
+            detail="Repair queue is full",
+        )
+
+    session_factory = request.app.state.session_factory
+    executor = request.app.state.executor
+
+    job_id = None
+
+    try:
+        with session_factory() as session:
+            job = RepairJob(
+                repo_name=payload.repo_name,
+                issue=payload.issue,
+                status="queued",
+            )
+
+            session.add(job)
+            session.commit()
+
+            job_id = job.id
+
+        future = executor.submit(
+            run_repair_job,
+            session_factory,
+            job_id,
+            repo_path,
+        )
+
+    except Exception:
+        slots.release()
+
+        if job_id is not None:
+            with session_factory() as session:
+                job = session.get(RepairJob, job_id)
+
+                if job is not None:
+                    job.status = "failed"
+                    job.error_message = (
+                        "Unable to schedule repair"
+                    )
+                    job.completed_at = utc_now()
+                    session.commit()
+
+        raise HTTPException(
+            status_code=503,
+            detail="Unable to schedule repair",
+        ) from None
+
+    future.add_done_callback(
+        lambda _: slots.release()
+    )
+
+    return RepairAccepted(
+        id=job_id,
+        status="queued",
+        message="Repair job submitted successfully.",
+    )

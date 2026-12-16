@@ -9,6 +9,13 @@ from repopilot.api.database import Base, create_database
 from repopilot.api.routes.health import router as health_router
 from repopilot.api.routes.repairs import router as repairs_router
 
+from concurrent.futures import ThreadPoolExecutor
+from threading import BoundedSemaphore
+
+from sqlalchemy import update
+
+from repopilot.api.models import RepairJob, utc_now
+
 
 DEFAULT_DB_PATH = (
     Path.home()
@@ -32,15 +39,45 @@ def create_app(
             database_path
         )
 
+        executor = ThreadPoolExecutor(
+            max_workers=1,
+            thread_name_prefix="repopilot-repair",
+        )
+
         try:
             Base.metadata.create_all(bind=engine)
 
             app.state.engine = engine
             app.state.session_factory = session_factory
+            app.state.executor = executor
+
+            app.state.job_slots = BoundedSemaphore(5)
+
+            with session_factory() as session:
+                session.execute(
+                    update(RepairJob)
+                    .where(
+                        RepairJob.status.in_(
+                            ["queued", "running"]
+                        )
+                    )
+                    .values(
+                        status="failed",
+                        current_agent=None,
+                        completed_at=utc_now(),
+                        error_message=(
+                            "Previous execution was interrupted "
+                            "by a server restart."
+                        ),
+                    )
+                )
+
+                session.commit()
 
             yield
 
         finally:
+            executor.shutdown(wait=True)
             engine.dispose()
 
     application = FastAPI(
