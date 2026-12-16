@@ -1,0 +1,272 @@
+{
+  "task_id": "matplotlib__matplotlib-23913",
+  "config": "navigator_full",
+  "run_idx": 0,
+  "evidence": [
+    {
+      "chunk_id": "lib/matplotlib/legend.py:1-50",
+      "citation": {
+        "path": "lib/matplotlib/legend.py",
+        "commit": "5c4595267ccd3daf78f5fd05693b7ecbcd575c1e",
+        "start_line": 1,
+        "end_line": 50
+      },
+      "content": "\"\"\"\nThe legend module defines the Legend class, which is responsible for\ndrawing legends associated with axes and/or figures.\n\n.. important::\n\n    It is unlikely that you would ever create a Legend instance manually.\n    Most users would normally create a legend via the `~.Axes.legend`\n    function. For more details on legends there is also a :doc:`legend guide\n    </tutorials/intermediate/legend_guide>`.\n\nThe `Legend` class is a container of legend handles and legend texts.\n\nThe legend handler map specifies how to create legend handles from artists\n(lines, patches, etc.) in the axes or figures. Default legend handlers are\ndefined in the :mod:`~matplotlib.legend_handler` module. While not all artist\ntypes are covered by the default legend handlers, custom legend handlers can be\ndefined to support arbitrary objects.\n\nSee the :doc:`legend guide </tutorials/intermediate/legend_guide>` for more\ninformation.\n\"\"\"\n\nimport itertools\nimport logging\nimport time\n\nimport numpy as np\n\nimport matplotlib as mpl\nfrom matplotlib import _api, _docstring, colors, offsetbox\nfrom matplotlib.artist import Artist, allow_rasterization\nfrom matplotlib.cbook import silent_list\nfrom matplotlib.font_manager import FontProperties\nfrom matplotlib.lines import Line2D\nfrom matplotlib.patches import (Patch, Rectangle, Shadow, FancyBboxPatch,\n                                StepPatch)\nfrom matplotlib.collections import (\n    Collection, CircleCollection, LineCollection, PathCollection,\n    PolyCollection, RegularPolyCollection)\nfrom matplotlib.text import Text\nfrom matplotlib.transforms import Bbox, BboxBase, TransformedBbox\nfrom matplotlib.transforms import BboxTransformTo, BboxTransformFrom\nfrom matplotlib.offsetbox import (\n    AnchoredOffsetbox, DraggableOffsetBox,\n    HPacker, VPacker,\n    DrawingArea, TextArea,\n)\nfrom matplotlib.container import ErrorbarContainer, BarContainer, StemContainer\nfrom . import legend_handler",
+      "source_type": "code",
+      "retrieval": "bm25",
+      "score": 0.991202
+    },
+    {
+      "chunk_id": "lib/matplotlib/legend.py:304-383",
+      "citation": {
+        "path": "lib/matplotlib/legend.py",
+        "commit": "5c4595267ccd3daf78f5fd05693b7ecbcd575c1e",
+        "start_line": 304,
+        "end_line": 383
+      },
+      "content": "@_api.make_keyword_only(\"3.6\", \"loc\")\n@_docstring.dedent_interpd\ndef __init__(\n    self, parent, handles, labels,\n    loc=None,\n    numpoints=None,      # number of points in the legend line\n    markerscale=None,    # relative size of legend markers vs. original\n    markerfirst=True,    # left/right ordering of legend marker and label\n    scatterpoints=None,  # number of scatter points\n    scatteryoffsets=None,\n    prop=None,           # properties for the legend texts\n    fontsize=None,       # keyword to set font size directly\n    labelcolor=None,     # keyword to set the text color\n\n    # spacing & pad defined as a fraction of the font-size\n    borderpad=None,      # whitespace inside the legend border\n    labelspacing=None,   # vertical space between the legend entries\n    handlelength=None,   # length of the legend handles\n    handleheight=None,   # height of the legend handles\n    handletextpad=None,  # pad between the legend handle and text\n    borderaxespad=None,  # pad between the axes and legend border\n    columnspacing=None,  # spacing between columns\n\n    ncols=1,     # number of columns\n    mode=None,  # horizontal distribution of columns: None or \"expand\"\n\n    fancybox=None,  # True: fancy box, False: rounded box, None: rcParam\n    shadow=None,\n    title=None,           # legend title\n    title_fontsize=None,  # legend title font size\n    framealpha=None,      # set frame alpha\n    edgecolor=None,       # frame patch edgecolor\n    facecolor=None,       # frame patch facecolor\n\n    bbox_to_anchor=None,  # bbox to which the legend will be anchored\n    bbox_transform=None,  # transform for the bbox\n    frameon=None,         # draw frame\n    handler_map=None,\n    title_fontproperties=None,  # properties for the legend title\n    alignment=\"center\",       # control the alignment within the legend box\n    *,\n    ncol=1  # synonym for ncols (backward compatibility)\n):\n    \"\"\"\n    Parameters\n    ----------\n    parent : `~matplotlib.axes.Axes` or `.Figure`\n        The artist that contains the legend.\n\n    handles : list of `.Artist`\n        A list of Artists (lines, patches) to be added to the legend.\n\n    labels : list of str\n        A list of labels to show next to the artists. The length of handles\n        and labels should be the same. If they are not, they are truncated\n        to the smaller of both lengths.\n\n    Other Parameters\n    ----------------\n    %(_legend_kw_doc)s\n\n    Notes\n    -----\n    Users can specify any arbitrary location for the legend using the\n    *bbox_to_anchor* keyword argument. *bbox_to_anchor* can be a\n    `.BboxBase` (or derived there from) or a tuple of 2 or 4 floats.\n    See `set_bbox_to_anchor` for more detail.\n\n    The legend location can be specified by setting *loc* with a tuple of\n    2 floats, which is interpreted as the lower-left corner of the legend\n    in the normalized axes coordinate.\n    \"\"\"\n    # local import only to avoid circularity\n    from matplotlib.axes import Axes\n    from matplotlib.figure import FigureBase\n\n    super().__init__()\n\n    if prop is None:\n        if fontsize is not None:",
+      "source_type": "code",
+      "retrieval": "bm25",
+      "score": 0.97879
+    },
+    {
+      "chunk_id": "tutorials/toolkits/axisartist.py:1-80",
+      "citation": {
+        "path": "tutorials/toolkits/axisartist.py",
+        "commit": "5c4595267ccd3daf78f5fd05693b7ecbcd575c1e",
+        "start_line": 1,
+        "end_line": 80
+      },
+      "content": "r\"\"\"\n==============================\nOverview of axisartist toolkit\n==============================\n\nThe axisartist toolkit tutorial.\n\n.. warning::\n   *axisartist* uses a custom Axes class\n   (derived from the Matplotlib's original Axes class).\n   As a side effect, some commands (mostly tick-related) do not work.\n\nThe *axisartist* contains a custom Axes class that is meant to support\ncurvilinear grids (e.g., the world coordinate system in astronomy).\nUnlike Matplotlib's original Axes class which uses Axes.xaxis and Axes.yaxis\nto draw ticks, ticklines, etc., axisartist uses a special\nartist (AxisArtist) that can handle ticks, ticklines, etc. for\ncurved coordinate systems.\n\n.. figure:: ../../gallery/axisartist/images/sphx_glr_demo_floating_axis_001.png\n   :target: ../../gallery/axisartist/demo_floating_axis.html\n   :align: center\n\nSince it uses special artists, some Matplotlib commands that work on\nAxes.xaxis and Axes.yaxis may not work.\n\n.. _axisartist_users-guide-index:\n\naxisartist\n==========\n\nThe *axisartist* module provides a custom (and very experimental) Axes\nclass, where each axis (left, right, top, and bottom) have a separate\nassociated artist which is responsible for drawing the axis-line, ticks,\nticklabels, and labels.  You can also create your own axis, which can pass\nthrough a fixed position in the axes coordinate, or a fixed position\nin the data coordinate (i.e., the axis floats around when viewlimit\nchanges).\n\nThe axes class, by default, has its xaxis and yaxis invisible, and\nhas 4 additional artists which are responsible for drawing the 4 axis spines in\n\"left\", \"right\", \"bottom\", and \"top\".  They are accessed as\nax.axis[\"left\"], ax.axis[\"right\"], and so on, i.e., ax.axis is a\ndictionary that contains artists (note that ax.axis is still a\ncallable method and it behaves as an original Axes.axis method in\nMatplotlib).\n\nTo create an Axes, ::\n\n  import mpl_toolkits.axisartist as AA\n  fig = plt.figure()\n  fig.add_axes([0.1, 0.1, 0.8, 0.8], axes_class=AA.Axes)\n\nor to create a subplot ::\n\n  fig.add_subplot(111, axes_class=AA.Axes)\n  # Given that 111 is the default, one can also do\n  fig.add_subplot(axes_class=AA.Axes)\n\nFor example, you can hide the right and top spines using::\n\n  ax.axis[\"right\"].set_visible(False)\n  ax.axis[\"top\"].set_visible(False)\n\n.. figure:: ../../gallery/axisartist/images/sphx_glr_simple_axisline3_001.png\n   :target: ../../gallery/axisartist/simple_axisline3.html\n   :align: center\n\nIt is also possible to add a horizontal axis. For example, you may have an\nhorizontal axis at y=0 (in data coordinate). ::\n\n    ax.axis[\"y=0\"] = ax.new_floating_axis(nth_coord=0, value=0)\n\n.. figure:: ../../gallery/axisartist/images/sphx_glr_simple_axisartist1_001.png\n   :target: ../../gallery/axisartist/simple_axisartist1.html\n   :align: center\n\nOr a fixed axis with some offset ::\n\n    # make new (right-side) yaxis, but with some offset",
+      "source_type": "code",
+      "retrieval": "bm25",
+      "score": 0.865401
+    },
+    {
+      "chunk_id": "lib/matplotlib/legend.py:1079-1111",
+      "citation": {
+        "path": "lib/matplotlib/legend.py",
+        "commit": "5c4595267ccd3daf78f5fd05693b7ecbcd575c1e",
+        "start_line": 1079,
+        "end_line": 1111
+      },
+      "content": "def set_draggable(self, state, use_blit=False, update='loc'):\n    \"\"\"\n    Enable or disable mouse dragging support of the legend.\n\n    Parameters\n    ----------\n    state : bool\n        Whether mouse dragging is enabled.\n    use_blit : bool, optional\n        Use blitting for faster image composition. For details see\n        :ref:`func-animation`.\n    update : {'loc', 'bbox'}, optional\n        The legend parameter to be changed when dragged:\n\n        - 'loc': update the *loc* parameter of the legend\n        - 'bbox': update the *bbox_to_anchor* parameter of the legend\n\n    Returns\n    -------\n    `.DraggableLegend` or *None*\n        If *state* is ``True`` this returns the `.DraggableLegend` helper\n        instance. Otherwise this returns *None*.\n    \"\"\"\n    if state:\n        if self._draggable is None:\n            self._draggable = DraggableLegend(self,\n                                              use_blit,\n                                              update=update)\n    else:\n        if self._draggable is not None:\n            self._draggable.disconnect()\n        self._draggable = None\n    return self._draggable",
+      "source_type": "code",
+      "retrieval": "bm25",
+      "score": 0.569581
+    },
+    {
+      "chunk_id": "lib/matplotlib/legend.py:1027-1071",
+      "citation": {
+        "path": "lib/matplotlib/legend.py",
+        "commit": "5c4595267ccd3daf78f5fd05693b7ecbcd575c1e",
+        "start_line": 1027,
+        "end_line": 1071
+      },
+      "content": "def _find_best_position(self, width, height, renderer, consider=None):\n    \"\"\"\n    Determine the best location to place the legend.\n\n    *consider* is a list of ``(x, y)`` pairs to consider as a potential\n    lower-left corner of the legend. All are display coords.\n    \"\"\"\n    assert self.isaxes  # always holds, as this is only called internally\n\n    start_time = time.perf_counter()\n\n    bboxes, lines, offsets = self._auto_legend_data()\n\n    bbox = Bbox.from_bounds(0, 0, width, height)\n    if consider is None:\n        consider = [self._get_anchored_bbox(x, bbox,\n                                            self.get_bbox_to_anchor(),\n                                            renderer)\n                    for x in range(1, len(self.codes))]\n\n    candidates = []\n    for idx, (l, b) in enumerate(consider):\n        legendBox = Bbox.from_bounds(l, b, width, height)\n        badness = 0\n        # XXX TODO: If markers are present, it would be good to take them\n        # into account when checking vertex overlaps in the next line.\n        badness = (sum(legendBox.count_contains(line.vertices)\n                       for line in lines)\n                   + legendBox.count_contains(offsets)\n                   + legendBox.count_overlaps(bboxes)\n                   + sum(line.intersects_bbox(legendBox, filled=False)\n                         for line in lines))\n        if badness == 0:\n            return l, b\n        # Include the index to favor lower codes in case of a tie.\n        candidates.append((badness, idx, (l, b)))\n\n    _, _, (l, b) = min(candidates)\n\n    if self._loc_used_default and time.perf_counter() - start_time > 1:\n        _api.warn_external(\n            'Creating legend with loc=\"best\" can be slow with large '\n            'amounts of data.')\n\n    return l, b",
+      "source_type": "code",
+      "retrieval": "bm25",
+      "score": 0.529147
+    },
+    {
+      "chunk_id": "lib/matplotlib/axes/_axes.py:186-265",
+      "citation": {
+        "path": "lib/matplotlib/axes/_axes.py",
+        "commit": "5c4595267ccd3daf78f5fd05693b7ecbcd575c1e",
+        "start_line": 186,
+        "end_line": 265
+      },
+      "content": "@_docstring.dedent_interpd\ndef legend(self, *args, **kwargs):\n    \"\"\"\n    Place a legend on the Axes.\n\n    Call signatures::\n\n        legend()\n        legend(handles, labels)\n        legend(handles=handles)\n        legend(labels)\n\n    The call signatures correspond to the following different ways to use\n    this method:\n\n    **1. Automatic detection of elements to be shown in the legend**\n\n    The elements to be added to the legend are automatically determined,\n    when you do not pass in any extra arguments.\n\n    In this case, the labels are taken from the artist. You can specify\n    them either at artist creation or by calling the\n    :meth:`~.Artist.set_label` method on the artist::\n\n        ax.plot([1, 2, 3], label='Inline label')\n        ax.legend()\n\n    or::\n\n        line, = ax.plot([1, 2, 3])\n        line.set_label('Label via method')\n        ax.legend()\n\n    .. note::\n        Specific artists can be excluded from the automatic legend element\n        selection by using a label starting with an underscore, \"_\".\n        A string starting with an underscore is the default label for all\n        artists, so calling `.Axes.legend` without any arguments and\n        without setting the labels manually will result in no legend being\n        drawn.\n\n\n    **2. Explicitly listing the artists and labels in the legend**\n\n    For full control of which artists have a legend entry, it is possible\n    to pass an iterable of legend artists followed by an iterable of\n    legend labels respectively::\n\n        ax.legend([line1, line2, line3], ['label1', 'label2', 'label3'])\n\n\n    **3. Explicitly listing the artists in the legend**\n\n    This is similar to 2, but the labels are taken from the artists'\n    label properties. Example::\n\n        line1, = ax.plot([1, 2, 3], label='label1')\n        line2, = ax.plot([1, 2, 3], label='label2')\n        ax.legend(handles=[line1, line2])\n\n\n    **4. Labeling existing plot elements**\n\n    .. admonition:: Discouraged\n\n        This call signature is discouraged, because the relation between\n        plot elements and labels is only implicit by their order and can\n        easily be mixed up.\n\n    To make a legend for all artists on an Axes, call this function with\n    an iterable of strings, one for each legend item. For example::\n\n        ax.plot([1, 2, 3])\n        ax.plot([5, 6, 7])\n        ax.legend(['First line', 'Second line'])\n\n\n    Parameters\n    ----------\n    handles : sequence of `.Artist`, optional",
+      "source_type": "code",
+      "retrieval": "bm25",
+      "score": 0.519118
+    },
+    {
+      "chunk_id": "lib/matplotlib/legend.py:606-621",
+      "citation": {
+        "path": "lib/matplotlib/legend.py",
+        "commit": "5c4595267ccd3daf78f5fd05693b7ecbcd575c1e",
+        "start_line": 606,
+        "end_line": 621
+      },
+      "content": "def _findoffset(self, width, height, xdescent, ydescent, renderer):\n    \"\"\"Helper function to locate the legend.\"\"\"\n\n    if self._loc == 0:  # \"best\".\n        x, y = self._find_best_position(width, height, renderer)\n    elif self._loc in Legend.codes.values():  # Fixed location.\n        bbox = Bbox.from_bounds(0, 0, width, height)\n        x, y = self._get_anchored_bbox(self._loc, bbox,\n                                       self.get_bbox_to_anchor(),\n                                       renderer)\n    else:  # Axes or figure coordinates.\n        fx, fy = self._loc\n        bbox = self.get_bbox_to_anchor()\n        x, y = bbox.x0 + bbox.width * fx, bbox.y0 + bbox.height * fy\n\n    return x + xdescent, y + ydescent",
+      "source_type": "code",
+      "retrieval": "graph",
+      "score": 0.484628
+    },
+    {
+      "chunk_id": "lib/matplotlib/axes/_axes.py:266-309",
+      "citation": {
+        "path": "lib/matplotlib/axes/_axes.py",
+        "commit": "5c4595267ccd3daf78f5fd05693b7ecbcd575c1e",
+        "start_line": 266,
+        "end_line": 309
+      },
+      "content": "    A list of Artists (lines, patches) to be added to the legend.\n    Use this together with *labels*, if you need full control on what\n    is shown in the legend and the automatic mechanism described above\n    is not sufficient.\n\n    The length of handles and labels should be the same in this\n    case. If they are not, they are truncated to the smaller length.\n\nlabels : list of str, optional\n    A list of labels to show next to the artists.\n    Use this together with *handles*, if you need full control on what\n    is shown in the legend and the automatic mechanism described above\n    is not sufficient.\n\nReturns\n-------\n`~matplotlib.legend.Legend`\n\nOther Parameters\n----------------\n%(_legend_kw_doc)s\n\nSee Also\n--------\n.Figure.legend\n\nNotes\n-----\nSome artists are not supported by this function.  See\n:doc:`/tutorials/intermediate/legend_guide` for details.\n\nExamples\n--------\n.. plot:: gallery/text_labels_and_annotations/legend.py\n\"\"\"\nhandles, labels, extra_args, kwargs = mlegend._parse_legend_args(\n        [self],\n        *args,\n        **kwargs)\nif len(extra_args):\n    raise TypeError('legend only accepts two non-keyword arguments')\nself.legend_ = mlegend.Legend(self, handles, labels, **kwargs)\nself.legend_._remove_method = self._remove_legend\nreturn self.legend_",
+      "source_type": "code",
+      "retrieval": "bm25",
+      "score": 0.457493
+    },
+    {
+      "chunk_id": "lib/matplotlib/legend_handler.py:1-38",
+      "citation": {
+        "path": "lib/matplotlib/legend_handler.py",
+        "commit": "5c4595267ccd3daf78f5fd05693b7ecbcd575c1e",
+        "start_line": 1,
+        "end_line": 38
+      },
+      "content": "\"\"\"\nDefault legend handlers.\n\n.. important::\n\n    This is a low-level legend API, which most end users do not need.\n\n    We recommend that you are familiar with the :doc:`legend guide\n    </tutorials/intermediate/legend_guide>` before reading this documentation.\n\nLegend handlers are expected to be a callable object with a following\nsignature. ::\n\n    legend_handler(legend, orig_handle, fontsize, handlebox)\n\nWhere *legend* is the legend itself, *orig_handle* is the original\nplot, *fontsize* is the fontsize in pixels, and *handlebox* is a\nOffsetBox instance. Within the call, you should create relevant\nartists (using relevant properties from the *legend* and/or\n*orig_handle*) and add them into the handlebox. The artists needs to\nbe scaled according to the fontsize (note that the size is in pixel,\ni.e., this is dpi-scaled value).\n\nThis module includes definition of several legend handler classes\nderived from the base class (HandlerBase) with the following method::\n\n    def legend_artist(self, legend, orig_handle, fontsize, handlebox)\n\"\"\"\n\nfrom collections.abc import Sequence\nfrom itertools import cycle\n\nimport numpy as np\n\nfrom matplotlib import _api, cbook\nfrom matplotlib.lines import Line2D\nfrom matplotlib.patches import Rectangle\nimport matplotlib.collections as mcoll",
+      "source_type": "code",
+      "retrieval": "bm25",
+      "score": 0.438072
+    },
+    {
+      "chunk_id": "lib/matplotlib/legend.py:1166-1245",
+      "citation": {
+        "path": "lib/matplotlib/legend.py",
+        "commit": "5c4595267ccd3daf78f5fd05693b7ecbcd575c1e",
+        "start_line": 1166,
+        "end_line": 1245
+      },
+      "content": "def _parse_legend_args(axs, *args, handles=None, labels=None, **kwargs):\n    \"\"\"\n    Get the handles and labels from the calls to either ``figure.legend``\n    or ``axes.legend``.\n\n    The parser is a bit involved because we support::\n\n        legend()\n        legend(labels)\n        legend(handles, labels)\n        legend(labels=labels)\n        legend(handles=handles)\n        legend(handles=handles, labels=labels)\n\n    The behavior for a mixture of positional and keyword handles and labels\n    is undefined and issues a warning.\n\n    Parameters\n    ----------\n    axs : list of `.Axes`\n        If handles are not given explicitly, the artists in these Axes are\n        used as handles.\n    *args : tuple\n        Positional parameters passed to ``legend()``.\n    handles\n        The value of the keyword argument ``legend(handles=...)``, or *None*\n        if that keyword argument was not used.\n    labels\n        The value of the keyword argument ``legend(labels=...)``, or *None*\n        if that keyword argument was not used.\n    **kwargs\n        All other keyword arguments passed to ``legend()``.\n\n    Returns\n    -------\n    handles : list of `.Artist`\n        The legend handles.\n    labels : list of str\n        The legend labels.\n    extra_args : tuple\n        *args* with positional handles and labels removed.\n    kwargs : dict\n        *kwargs* with keywords handles and labels removed.\n\n    \"\"\"\n    log = logging.getLogger(__name__)\n\n    handlers = kwargs.get('handler_map')\n    extra_args = ()\n\n    if (handles is not None or labels is not None) and args:\n        _api.warn_external(\"You have mixed positional and keyword arguments, \"\n                           \"some input may be discarded.\")\n\n    # if got both handles and labels as kwargs, make same length\n    if handles and labels:\n        handles, labels = zip(*zip(handles, labels))\n\n    elif handles is not None and labels is None:\n        labels = [handle.get_label() for handle in handles]\n\n    elif labels is not None and handles is None:\n        # Get as many handles as there are labels.\n        handles = [handle for handle, label\n                   in zip(_get_legend_handles(axs, handlers), labels)]\n\n    # No arguments - automatically detect labels and handles.\n    elif len(args) == 0:\n        handles, labels = _get_legend_handles_labels(axs, handlers)\n        if not handles:\n            log.warning(\n                \"No artists with labels found to put in legend.  Note that \"\n                \"artists whose label start with an underscore are ignored \"\n                \"when legend() is called with no argument.\")\n\n    # One argument. User defined labels - automatic handle detection.\n    elif len(args) == 1:\n        labels, = args\n        if any(isinstance(l, Artist) for l in labels):\n            raise TypeError(\"A single argument passed to legend() must be a \"",
+      "source_type": "code",
+      "retrieval": "bm25",
+      "score": 0.432799
+    },
+    {
+      "chunk_id": "lib/matplotlib/tests/test_legend.py:777-783",
+      "citation": {
+        "path": "lib/matplotlib/tests/test_legend.py",
+        "commit": "5c4595267ccd3daf78f5fd05693b7ecbcd575c1e",
+        "start_line": 777,
+        "end_line": 783
+      },
+      "content": "def test_get_set_draggable():\n    legend = plt.legend()\n    assert not legend.get_draggable()\n    legend.set_draggable(True)\n    assert legend.get_draggable()\n    legend.set_draggable(False)\n    assert not legend.get_draggable()",
+      "source_type": "code",
+      "retrieval": "graph",
+      "score": 0.407499
+    },
+    {
+      "chunk_id": "lib/matplotlib/figure.py:991-1070",
+      "citation": {
+        "path": "lib/matplotlib/figure.py",
+        "commit": "5c4595267ccd3daf78f5fd05693b7ecbcd575c1e",
+        "start_line": 991,
+        "end_line": 1070
+      },
+      "content": "@_docstring.dedent_interpd\ndef legend(self, *args, **kwargs):\n    \"\"\"\n    Place a legend on the figure.\n\n    Call signatures::\n\n        legend()\n        legend(handles, labels)\n        legend(handles=handles)\n        legend(labels)\n\n    The call signatures correspond to the following different ways to use\n    this method:\n\n    **1. Automatic detection of elements to be shown in the legend**\n\n    The elements to be added to the legend are automatically determined,\n    when you do not pass in any extra arguments.\n\n    In this case, the labels are taken from the artist. You can specify\n    them either at artist creation or by calling the\n    :meth:`~.Artist.set_label` method on the artist::\n\n        ax.plot([1, 2, 3], label='Inline label')\n        fig.legend()\n\n    or::\n\n        line, = ax.plot([1, 2, 3])\n        line.set_label('Label via method')\n        fig.legend()\n\n    Specific lines can be excluded from the automatic legend element\n    selection by defining a label starting with an underscore.\n    This is default for all artists, so calling `.Figure.legend` without\n    any arguments and without setting the labels manually will result in\n    no legend being drawn.\n\n\n    **2. Explicitly listing the artists and labels in the legend**\n\n    For full control of which artists have a legend entry, it is possible\n    to pass an iterable of legend artists followed by an iterable of\n    legend labels respectively::\n\n        fig.legend([line1, line2, line3], ['label1', 'label2', 'label3'])\n\n\n    **3. Explicitly listing the artists in the legend**\n\n    This is similar to 2, but the labels are taken from the artists'\n    label properties. Example::\n\n        line1, = ax1.plot([1, 2, 3], label='label1')\n        line2, = ax2.plot([1, 2, 3], label='label2')\n        fig.legend(handles=[line1, line2])\n\n\n    **4. Labeling existing plot elements**\n\n    .. admonition:: Discouraged\n\n        This call signature is discouraged, because the relation between\n        plot elements and labels is only implicit by their order and can\n        easily be mixed up.\n\n    To make a legend for all artists on all Axes, call this function with\n    an iterable of strings, one for each legend item. For example::\n\n        fig, (ax1, ax2) = plt.subplots(1, 2)\n        ax1.plot([1, 3, 5], color='blue')\n        ax2.plot([2, 4, 6], color='red')\n        fig.legend(['the blues', 'the reds'])\n\n\n    Parameters\n    ----------\n    handles : list of `.Artist`, optional\n        A list of Artists (lines, patches) to be added to the legend.",
+      "source_type": "code",
+      "retrieval": "bm25",
+      "score": 0.402238
+    },
+    {
+      "chunk_id": "lib/matplotlib/backends/qt_compat.py:193-261",
+      "citation": {
+        "path": "lib/matplotlib/backends/qt_compat.py",
+        "commit": "5c4595267ccd3daf78f5fd05693b7ecbcd575c1e",
+        "start_line": 193,
+        "end_line": 261
+      },
+      "content": "@contextlib.contextmanager\ndef _maybe_allow_interrupt(qapp):\n    \"\"\"\n    This manager allows to terminate a plot by sending a SIGINT. It is\n    necessary because the running Qt backend prevents Python interpreter to\n    run and process signals (i.e., to raise KeyboardInterrupt exception). To\n    solve this one needs to somehow wake up the interpreter and make it close\n    the plot window. We do this by using the signal.set_wakeup_fd() function\n    which organizes a write of the signal number into a socketpair connected\n    to the QSocketNotifier (since it is part of the Qt backend, it can react\n    to that write event). Afterwards, the Qt handler empties the socketpair\n    by a recv() command to re-arm it (we need this if a signal different from\n    SIGINT was caught by set_wakeup_fd() and we shall continue waiting). If\n    the SIGINT was caught indeed, after exiting the on_signal() function the\n    interpreter reacts to the SIGINT according to the handle() function which\n    had been set up by a signal.signal() call: it causes the qt_object to\n    exit by calling its quit() method. Finally, we call the old SIGINT\n    handler with the same arguments that were given to our custom handle()\n    handler.\n\n    We do this only if the old handler for SIGINT was not None, which means\n    that a non-python handler was installed, i.e. in Julia, and not SIG_IGN\n    which means we should ignore the interrupts.\n    \"\"\"\n    old_sigint_handler = signal.getsignal(signal.SIGINT)\n    handler_args = None\n    skip = False\n    if old_sigint_handler in (None, signal.SIG_IGN, signal.SIG_DFL):\n        skip = True\n    else:\n        wsock, rsock = socket.socketpair()\n        wsock.setblocking(False)\n        old_wakeup_fd = signal.set_wakeup_fd(wsock.fileno())\n        sn = QtCore.QSocketNotifier(\n            rsock.fileno(), _enum('QtCore.QSocketNotifier.Type').Read\n        )\n\n        # We do not actually care about this value other than running some\n        # Python code to ensure that the interpreter has a chance to handle the\n        # signal in Python land.  We also need to drain the socket because it\n        # will be written to as part of the wakeup!  There are some cases where\n        # this may fire too soon / more than once on Windows so we should be\n        # forgiving about reading an empty socket.\n        rsock.setblocking(False)\n        # Clear the socket to re-arm the notifier.\n        @sn.activated.connect\n        def _may_clear_sock(*args):\n            try:\n                rsock.recv(1)\n            except BlockingIOError:\n                pass\n\n        def handle(*args):\n            nonlocal handler_args\n            handler_args = args\n            qapp.quit()\n\n        signal.signal(signal.SIGINT, handle)\n    try:\n        yield\n    finally:\n        if not skip:\n            wsock.close()\n            rsock.close()\n            sn.setEnabled(False)\n            signal.set_wakeup_fd(old_wakeup_fd)\n            signal.signal(signal.SIGINT, old_sigint_handler)\n            if handler_args is not None:\n                old_sigint_handler(*handler_args)",
+      "source_type": "code",
+      "retrieval": "bm25",
+      "score": 0.380586
+    },
+    {
+      "chunk_id": "lib/matplotlib/backends/qt_editor/figureoptions.py:29-108",
+      "citation": {
+        "path": "lib/matplotlib/backends/qt_editor/figureoptions.py",
+        "commit": "5c4595267ccd3daf78f5fd05693b7ecbcd575c1e",
+        "start_line": 29,
+        "end_line": 108
+      },
+      "content": "def figure_edit(axes, parent=None):\n    \"\"\"Edit matplotlib figure options\"\"\"\n    sep = (None, None)  # separator\n\n    # Get / General\n    def convert_limits(lim, converter):\n        \"\"\"Convert axis limits for correct input editors.\"\"\"\n        if isinstance(converter, DateConverter):\n            return map(num2date, lim)\n        # Cast to builtin floats as they have nicer reprs.\n        return map(float, lim)\n\n    xconverter = axes.xaxis.converter\n    xmin, xmax = convert_limits(axes.get_xlim(), xconverter)\n    yconverter = axes.yaxis.converter\n    ymin, ymax = convert_limits(axes.get_ylim(), yconverter)\n    general = [('Title', axes.get_title()),\n               sep,\n               (None, \"<b>X-Axis</b>\"),\n               ('Left', xmin), ('Right', xmax),\n               ('Label', axes.get_xlabel()),\n               ('Scale', [axes.get_xscale(),\n                          'linear', 'log', 'symlog', 'logit']),\n               sep,\n               (None, \"<b>Y-Axis</b>\"),\n               ('Bottom', ymin), ('Top', ymax),\n               ('Label', axes.get_ylabel()),\n               ('Scale', [axes.get_yscale(),\n                          'linear', 'log', 'symlog', 'logit']),\n               sep,\n               ('(Re-)Generate automatic legend', False),\n               ]\n\n    # Save the unit data\n    xunits = axes.xaxis.get_units()\n    yunits = axes.yaxis.get_units()\n\n    # Get / Curves\n    labeled_lines = []\n    for line in axes.get_lines():\n        label = line.get_label()\n        if label == '_nolegend_':\n            continue\n        labeled_lines.append((label, line))\n    curves = []\n\n    def prepare_data(d, init):\n        \"\"\"\n        Prepare entry for FormLayout.\n\n        *d* is a mapping of shorthands to style names (a single style may\n        have multiple shorthands, in particular the shorthands `None`,\n        `\"None\"`, `\"none\"` and `\"\"` are synonyms); *init* is one shorthand\n        of the initial style.\n\n        This function returns an list suitable for initializing a\n        FormLayout combobox, namely `[initial_name, (shorthand,\n        style_name), (shorthand, style_name), ...]`.\n        \"\"\"\n        if init not in d:\n            d = {**d, init: str(init)}\n        # Drop duplicate shorthands from dict (by overwriting them during\n        # the dict comprehension).\n        name2short = {name: short for short, name in d.items()}\n        # Convert back to {shorthand: name}.\n        short2name = {short: name for name, short in name2short.items()}\n        # Find the kept shorthand for the style specified by init.\n        canonical_init = name2short[d[init]]\n        # Sort by representation and prepend the initial value.\n        return ([canonical_init] +\n                sorted(short2name.items(),\n                       key=lambda short_and_name: short_and_name[1]))\n\n    for label, line in labeled_lines:\n        color = mcolors.to_hex(\n            mcolors.to_rgba(line.get_color(), line.get_alpha()),\n            keep_alpha=True)\n        ec = mcolors.to_hex(\n            mcolors.to_rgba(line.get_markeredgecolor(), line.get_alpha()),\n            keep_alpha=True)",
+      "source_type": "code",
+      "retrieval": "graph",
+      "score": 0.345903
+    },
+    {
+      "chunk_id": "lib/matplotlib/backends/backend_qt.py:401-410",
+      "citation": {
+        "path": "lib/matplotlib/backends/backend_qt.py",
+        "commit": "5c4595267ccd3daf78f5fd05693b7ecbcd575c1e",
+        "start_line": 401,
+        "end_line": 410
+      },
+      "content": "def start_event_loop(self, timeout=0):\n    # docstring inherited\n    if hasattr(self, \"_event_loop\") and self._event_loop.isRunning():\n        raise RuntimeError(\"Event loop already running\")\n    self._event_loop = event_loop = QtCore.QEventLoop()\n    if timeout > 0:\n        _ = QtCore.QTimer.singleShot(int(timeout * 1000), event_loop.quit)\n\n    with _maybe_allow_interrupt(event_loop):\n        qt_compat._exec(event_loop)",
+      "source_type": "code",
+      "retrieval": "graph",
+      "score": 0.298109
+    },
+    {
+      "chunk_id": "lib/matplotlib/collections.py:1010-1089",
+      "citation": {
+        "path": "lib/matplotlib/collections.py",
+        "commit": "5c4595267ccd3daf78f5fd05693b7ecbcd575c1e",
+        "start_line": 1010,
+        "end_line": 1089
+      },
+      "content": "def legend_elements(self, prop=\"colors\", num=\"auto\",\n                    fmt=None, func=lambda x: x, **kwargs):\n    \"\"\"\n    Create legend handles and labels for a PathCollection.\n\n    Each legend handle is a `.Line2D` representing the Path that was drawn,\n    and each label is a string what each Path represents.\n\n    This is useful for obtaining a legend for a `~.Axes.scatter` plot;\n    e.g.::\n\n        scatter = plt.scatter([1, 2, 3],  [4, 5, 6],  c=[7, 2, 3])\n        plt.legend(*scatter.legend_elements())\n\n    creates three legend elements, one for each color with the numerical\n    values passed to *c* as the labels.\n\n    Also see the :ref:`automatedlegendcreation` example.\n\n    Parameters\n    ----------\n    prop : {\"colors\", \"sizes\"}, default: \"colors\"\n        If \"colors\", the legend handles will show the different colors of\n        the collection. If \"sizes\", the legend will show the different\n        sizes. To set both, use *kwargs* to directly edit the `.Line2D`\n        properties.\n    num : int, None, \"auto\" (default), array-like, or `~.ticker.Locator`\n        Target number of elements to create.\n        If None, use all unique elements of the mappable array. If an\n        integer, target to use *num* elements in the normed range.\n        If *\"auto\"*, try to determine which option better suits the nature\n        of the data.\n        The number of created elements may slightly deviate from *num* due\n        to a `~.ticker.Locator` being used to find useful locations.\n        If a list or array, use exactly those elements for the legend.\n        Finally, a `~.ticker.Locator` can be provided.\n    fmt : str, `~matplotlib.ticker.Formatter`, or None (default)\n        The format or formatter to use for the labels. If a string must be\n        a valid input for a `.StrMethodFormatter`. If None (the default),\n        use a `.ScalarFormatter`.\n    func : function, default: ``lambda x: x``\n        Function to calculate the labels.  Often the size (or color)\n        argument to `~.Axes.scatter` will have been pre-processed by the\n        user using a function ``s = f(x)`` to make the markers visible;\n        e.g. ``size = np.log10(x)``.  Providing the inverse of this\n        function here allows that pre-processing to be inverted, so that\n        the legend labels have the correct values; e.g. ``func = lambda\n        x: 10**x``.\n    **kwargs\n        Allowed keyword arguments are *color* and *size*. E.g. it may be\n        useful to set the color of the markers if *prop=\"sizes\"* is used;\n        similarly to set the size of the markers if *prop=\"colors\"* is\n        used. Any further parameters are passed onto the `.Line2D`\n        instance. This may be useful to e.g. specify a different\n        *markeredgecolor* or *alpha* for the legend handles.\n\n    Returns\n    -------\n    handles : list of `.Line2D`\n        Visual representation of each element of the legend.\n    labels : list of str\n        The string labels for elements of the legend.\n    \"\"\"\n    handles = []\n    labels = []\n    hasarray = self.get_array() is not None\n    if fmt is None:\n        fmt = mpl.ticker.ScalarFormatter(useOffset=False, useMathText=True)\n    elif isinstance(fmt, str):\n        fmt = mpl.ticker.StrMethodFormatter(fmt)\n    fmt.create_dummy_axis()\n\n    if prop == \"colors\":\n        if not hasarray:\n            warnings.warn(\"Collection without array used. Make sure to \"\n                          \"specify the values to be colormapped via the \"\n                          \"`c` argument.\")\n            return handles, labels\n        u = np.unique(self.get_array())\n        size = kwargs.pop(\"size\", mpl.rcParams[\"lines.markersize\"])",
+      "source_type": "code",
+      "retrieval": "bm25",
+      "score": 0.29107
+    },
+    {
+      "chunk_id": "lib/matplotlib/backends/backend_qt.py:1019-1023",
+      "citation": {
+        "path": "lib/matplotlib/backends/backend_qt.py",
+        "commit": "5c4595267ccd3daf78f5fd05693b7ecbcd575c1e",
+        "start_line": 1019,
+        "end_line": 1023
+      },
+      "content": "@staticmethod\ndef mainloop():\n    qapp = QtWidgets.QApplication.instance()\n    with _maybe_allow_interrupt(qapp):\n        qt_compat._exec(qapp)",
+      "source_type": "code",
+      "retrieval": "graph",
+      "score": 0.290756
+    },
+    {
+      "chunk_id": "tutorials/intermediate/legend_guide.py:81-160",
+      "citation": {
+        "path": "tutorials/intermediate/legend_guide.py",
+        "commit": "5c4595267ccd3daf78f5fd05693b7ecbcd575c1e",
+        "start_line": 81,
+        "end_line": 160
+      },
+      "content": "is represented by a red color:\n\"\"\"\n\nimport matplotlib.patches as mpatches\nimport matplotlib.pyplot as plt\n\nfig, ax = plt.subplots()\nred_patch = mpatches.Patch(color='red', label='The red data')\nax.legend(handles=[red_patch])\n\nplt.show()\n\n###############################################################################\n# There are many supported legend handles. Instead of creating a patch of color\n# we could have created a line with a marker:\n\nimport matplotlib.lines as mlines\n\nfig, ax = plt.subplots()\nblue_line = mlines.Line2D([], [], color='blue', marker='*',\n                          markersize=15, label='Blue stars')\nax.legend(handles=[blue_line])\n\nplt.show()\n\n###############################################################################\n# Legend location\n# ===============\n#\n# The location of the legend can be specified by the keyword argument\n# *loc*. Please see the documentation at :func:`legend` for more details.\n#\n# The ``bbox_to_anchor`` keyword gives a great degree of control for manual\n# legend placement. For example, if you want your axes legend located at the\n# figure's top right-hand corner instead of the axes' corner, simply specify\n# the corner's location and the coordinate system of that location::\n#\n#     ax.legend(bbox_to_anchor=(1, 1),\n#               bbox_transform=fig.transFigure)\n#\n# More examples of custom legend placement:\n\nfig, ax_dict = plt.subplot_mosaic([['top', 'top'], ['bottom', 'BLANK']],\n                                  empty_sentinel=\"BLANK\")\nax_dict['top'].plot([1, 2, 3], label=\"test1\")\nax_dict['top'].plot([3, 2, 1], label=\"test2\")\n# Place a legend above this subplot, expanding itself to\n# fully use the given bounding box.\nax_dict['top'].legend(bbox_to_anchor=(0., 1.02, 1., .102), loc='lower left',\n                      ncol=2, mode=\"expand\", borderaxespad=0.)\n\nax_dict['bottom'].plot([1, 2, 3], label=\"test1\")\nax_dict['bottom'].plot([3, 2, 1], label=\"test2\")\n# Place a legend to the right of this smaller subplot.\nax_dict['bottom'].legend(bbox_to_anchor=(1.05, 1),\n                         loc='upper left', borderaxespad=0.)\n\nplt.show()\n\n###############################################################################\n# Multiple legends on the same Axes\n# =================================\n#\n# Sometimes it is more clear to split legend entries across multiple\n# legends. Whilst the instinctive approach to doing this might be to call\n# the :func:`legend` function multiple times, you will find that only one\n# legend ever exists on the Axes. This has been done so that it is possible\n# to call :func:`legend` repeatedly to update the legend to the latest\n# handles on the Axes. To keep old legend instances, we must add them\n# manually to the Axes:\n\nfig, ax = plt.subplots()\nline1, = ax.plot([1, 2, 3], label=\"Line 1\", linestyle='--')\nline2, = ax.plot([3, 2, 1], label=\"Line 2\", linewidth=4)\n\n# Create a legend for the first line.\nfirst_legend = ax.legend(handles=[line1], loc='upper right')\n\n# Add the legend manually to the Axes.\nax.add_artist(first_legend)",
+      "source_type": "code",
+      "retrieval": "bm25",
+      "score": 0.29058
+    },
+    {
+      "chunk_id": "lib/matplotlib/legend.py:97-176",
+      "citation": {
+        "path": "lib/matplotlib/legend.py",
+        "commit": "5c4595267ccd3daf78f5fd05693b7ecbcd575c1e",
+        "start_line": 97,
+        "end_line": 176
+      },
+      "content": "_docstring.interpd.update(_legend_kw_doc=\"\"\"\nloc : str or pair of floats, default: :rc:`legend.loc` ('best' for axes, \\\n'upper right' for figures)\n    The location of the legend.\n\n    The strings\n    ``'upper left', 'upper right', 'lower left', 'lower right'``\n    place the legend at the corresponding corner of the axes/figure.\n\n    The strings\n    ``'upper center', 'lower center', 'center left', 'center right'``\n    place the legend at the center of the corresponding edge of the\n    axes/figure.\n\n    The string ``'center'`` places the legend at the center of the axes/figure.\n\n    The string ``'best'`` places the legend at the location, among the nine\n    locations defined so far, with the minimum overlap with other drawn\n    artists.  This option can be quite slow for plots with large amounts of\n    data; your plotting speed may benefit from providing a specific location.\n\n    The location can also be a 2-tuple giving the coordinates of the lower-left\n    corner of the legend in axes coordinates (in which case *bbox_to_anchor*\n    will be ignored).\n\n    For back-compatibility, ``'center right'`` (but no other location) can also\n    be spelled ``'right'``, and each \"string\" locations can also be given as a\n    numeric value:\n\n        ===============   =============\n        Location String   Location Code\n        ===============   =============\n        'best'            0\n        'upper right'     1\n        'upper left'      2\n        'lower left'      3\n        'lower right'     4\n        'right'           5\n        'center left'     6\n        'center right'    7\n        'lower center'    8\n        'upper center'    9\n        'center'          10\n        ===============   =============\n\nbbox_to_anchor : `.BboxBase`, 2-tuple, or 4-tuple of floats\n    Box that is used to position the legend in conjunction with *loc*.\n    Defaults to `axes.bbox` (if called as a method to `.Axes.legend`) or\n    `figure.bbox` (if `.Figure.legend`).  This argument allows arbitrary\n    placement of the legend.\n\n    Bbox coordinates are interpreted in the coordinate system given by\n    *bbox_transform*, with the default transform\n    Axes or Figure coordinates, depending on which ``legend`` is called.\n\n    If a 4-tuple or `.BboxBase` is given, then it specifies the bbox\n    ``(x, y, width, height)`` that the legend is placed in.\n    To put the legend in the best location in the bottom right\n    quadrant of the axes (or figure)::\n\n        loc='best', bbox_to_anchor=(0.5, 0., 0.5, 0.5)\n\n    A 2-tuple ``(x, y)`` places the corner of the legend specified by *loc* at\n    x, y.  For example, to put the legend's upper right-hand corner in the\n    center of the axes (or figure) the following keywords can be used::\n\n        loc='upper right', bbox_to_anchor=(0.5, 0.5)\n\nncols : int, default: 1\n    The number of columns that the legend has.\n\n    For backward compatibility, the spelling *ncol* is also supported\n    but it is discouraged. If both are given, *ncols* takes precedence.\n\nprop : None or `matplotlib.font_manager.FontProperties` or dict\n    The font properties of the legend. If None (default), the current\n    :data:`matplotlib.rcParams` will be used.\n\nfontsize : int or {'xx-small', 'x-small', 'small', 'medium', 'large', \\\n'x-large', 'xx-large'}",
+      "source_type": "code",
+      "retrieval": "bm25",
+      "score": 0.270011
+    },
+    {
+      "chunk_id": "tutorials/intermediate/legend_guide.py:1-80",
+      "citation": {
+        "path": "tutorials/intermediate/legend_guide.py",
+        "commit": "5c4595267ccd3daf78f5fd05693b7ecbcd575c1e",
+        "start_line": 1,
+        "end_line": 80
+      },
+      "content": "\"\"\"\n============\nLegend guide\n============\n\nGenerating legends flexibly in Matplotlib.\n\n.. currentmodule:: matplotlib.pyplot\n\nThis legend guide is an extension of the documentation available at\n:func:`~matplotlib.pyplot.legend` - please ensure you are familiar with\ncontents of that documentation before proceeding with this guide.\n\n\nThis guide makes use of some common terms, which are documented here for\nclarity:\n\n.. glossary::\n\n    legend entry\n        A legend is made up of one or more legend entries. An entry is made up\n        of exactly one key and one label.\n\n    legend key\n        The colored/patterned marker to the left of each legend label.\n\n    legend label\n        The text which describes the handle represented by the key.\n\n    legend handle\n        The original object which is used to generate an appropriate entry in\n        the legend.\n\n\nControlling the legend entries\n==============================\n\nCalling :func:`legend` with no arguments automatically fetches the legend\nhandles and their associated labels. This functionality is equivalent to::\n\n    handles, labels = ax.get_legend_handles_labels()\n    ax.legend(handles, labels)\n\nThe :meth:`~matplotlib.axes.Axes.get_legend_handles_labels` function returns\na list of handles/artists which exist on the Axes which can be used to\ngenerate entries for the resulting legend - it is worth noting however that\nnot all artists can be added to a legend, at which point a \"proxy\" will have\nto be created (see :ref:`proxy_legend_handles` for further details).\n\n.. note::\n    Artists with an empty string as label or with a label starting with an\n    underscore, \"_\", will be ignored.\n\nFor full control of what is being added to the legend, it is common to pass\nthe appropriate handles directly to :func:`legend`::\n\n    fig, ax = plt.subplots()\n    line_up, = ax.plot([1, 2, 3], label='Line 2')\n    line_down, = ax.plot([3, 2, 1], label='Line 1')\n    ax.legend(handles=[line_up, line_down])\n\nIn some cases, it is not possible to set the label of the handle, so it is\npossible to pass through the list of labels to :func:`legend`::\n\n    fig, ax = plt.subplots()\n    line_up, = ax.plot([1, 2, 3], label='Line 2')\n    line_down, = ax.plot([3, 2, 1], label='Line 1')\n    ax.legend([line_up, line_down], ['Line Up', 'Line Down'])\n\n\n.. _proxy_legend_handles:\n\nCreating artists specifically for adding to the legend (aka. Proxy artists)\n===========================================================================\n\nNot all handles can be turned into legend entries automatically,\nso it is often necessary to create an artist which *can*. Legend handles\ndon't have to exist on the Figure or Axes in order to be used.\n\nSuppose we wanted to create a legend which has an entry for some data which",
+      "source_type": "code",
+      "retrieval": "bm25",
+      "score": 0.265814
+    }
+  ],
+  "answer": null,
+  "resolved": null,
+  "regressed": null,
+  "error": null,
+  "latency_s": 12.750952000002144
+}

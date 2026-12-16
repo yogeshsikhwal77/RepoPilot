@@ -86,6 +86,36 @@ class LLMResponse:
 class BaseLLMClient:
     """Abstract interface for LLM clients."""
 
+    def complete(
+        self,
+        prompt: str | list[dict[str, str]],
+        *,
+        model: str,
+        system_prompt: str | None = None,
+        **kwargs: Any,
+    ) -> LLMResponse:
+
+        messages = (
+            [{"role": "user", "content": prompt}]
+            if isinstance(prompt, str)
+            else list(prompt)
+        )
+
+        if system_prompt:
+            messages.insert(
+                0,
+                {
+                    "role": "system",
+                    "content": system_prompt,
+                },
+            )
+
+        return self.chat(
+            model=model,
+            messages=messages,
+            **kwargs,
+        )
+
     def generate(
         self,
         model: str,

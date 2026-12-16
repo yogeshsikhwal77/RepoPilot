@@ -134,3 +134,16 @@ eval/.repos/
 eval/reports/raw/
 eval/reports/*.tmp
 eval/reports/*.jsonl
+
+.env
+demo_repo/
+
+eval/.repos/
+eval/tasks/
+eval/cache/
+eval/workspaces/
+eval/predictions/
+
+artifacts/
+
+eval/logs/

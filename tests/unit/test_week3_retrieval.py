@@ -5,6 +5,7 @@ from __future__ import annotations
 from repopilot.agents.navigator import NavigatorAgent
 from repopilot.retrieval.impact import ImpactAnalyzer
 from repopilot.retrieval.reranker import CandidateChunk, Reranker
+from repopilot.orchestrator.state import Chunk
 
 
 class DummySymbolGraph:
@@ -39,8 +40,23 @@ class DummySymbolGraph:
     def get_callers(self, symbol: str) -> list[str]:
         return self.reverse_edges.get(symbol, [])
 
-    def get_symbol(self, symbol: str) -> dict | None:
-        return self.symbols.get(symbol)
+    def chunks_for(self, symbol: str) -> list[Chunk]:
+        item = self.symbols.get(symbol)
+
+        if not item:
+            return []
+
+        return [
+            Chunk(
+                id=symbol,
+                path=item["file_path"],
+                commit="ec14b64",
+                symbol=symbol,
+                text=item["content"],
+                start_line=item["start_line"],
+                end_line=item["end_line"],
+            )
+        ]
 
 
 class DummyCoverageMap:

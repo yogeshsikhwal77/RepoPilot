@@ -76,6 +76,76 @@ class TaskScheduler:
                 return bool(res)
         return True
 
+    def gather_evidence(self, state: AgentState) -> dict[str, Any]:
+        """Run Retriever then Navigator so Navigator sees the retrieved evidence."""
+        evidence = list(state.collected_evidence)
+        impact = list(state.impact_set)
+        seen = {ev.chunk_id for ev in evidence}
+        graph = list(state.task_graph)
+
+        tokens = tools = 0
+        cost = 0.0
+
+        for role, component in (
+            ("retriever", self.retriever),
+            ("navigator", self.navigator),
+        ):
+            if component is None:
+                continue
+
+            descriptions = [
+                node.description for node in graph
+                if (node.assigned_agent or "").lower() == role
+            ]
+
+            query = " | ".join([state.task_input, *descriptions])
+
+            current = state.model_copy(update={
+                "task_input": query,
+                "collected_evidence": evidence,
+                "impact_set": impact,
+                "tokens_used": state.tokens_used + tokens,
+                "cost_usd": state.cost_usd + cost,
+                "tool_calls": state.tool_calls + tools,
+                "task_graph": graph,
+            })
+
+            if not self.is_within_budget(current):
+                break
+
+            result = self._invoke_specialist(
+                component, current, query
+            )
+
+            for ev in result.get("collected_evidence", []):
+                if ev.chunk_id not in seen:
+                    seen.add(ev.chunk_id)
+                    evidence.append(ev)
+
+            for test_id in result.get("impact_set", []):
+                if test_id and test_id not in impact:
+                    impact.append(test_id)
+
+            tokens += int(result.get("tokens_used", 0))
+            cost += float(result.get("cost_usd", 0.0))
+            tools += int(result.get("tool_calls", 0))
+
+            graph = [
+                node.model_copy(update={"status": "completed"})
+                if (node.assigned_agent or "").lower() == role
+                else node
+                for node in graph
+            ]
+
+        return {
+            "collected_evidence": evidence[len(state.collected_evidence):],
+            "impact_set": impact[len(state.impact_set):],
+            "tokens_used": tokens,
+            "cost_usd": cost,
+            "tool_calls": tools,
+            "task_graph": graph,
+        }
+
     def gather_evidence_parallel(self, state: AgentState) -> dict[str, Any]:
         """Run Retriever and Navigator in parallel across ready TaskNodes and return deltas[cite: 2]."""
         if not self.is_within_budget(state):
