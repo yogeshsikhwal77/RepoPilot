@@ -31,31 +31,65 @@ class ImpactAnalyzer:
         self.max_hops = max_hops
 
     def _get_direct_callers(self, symbol: str) -> list[str]:
-        """Adapts to SymbolGraph methods in src/repopilot/indexing/symbol_graph.py."""
-        for method_name in ("get_callers", "callers_of", "callers"):
-            fn = getattr(self.symbol_graph, method_name, None)
+
+        for method_name in (
+            "get_callers",
+            "callers_of",
+            "callers",
+        ):
+            fn = getattr(
+                self.symbol_graph,
+                method_name,
+                None,
+            )
+
             if callable(fn):
-                res = fn(symbol)
                 return [
-                    getattr(item, "name", None) or getattr(item, "id", None) or str(item)
-                    for item in res
+                    getattr(item, "src", None)
+                    or getattr(item, "name", None)
+                    or getattr(item, "id", None)
+                    or str(item)
+                    for item in fn(symbol)
                 ]
 
-        if hasattr(self.symbol_graph, "reverse_edges") and isinstance(
-            self.symbol_graph.reverse_edges, dict
-        ):
-            return list(self.symbol_graph.reverse_edges.get(symbol, []))
+        if hasattr(self.symbol_graph, "reverse_edges"):
+            return list(
+                self.symbol_graph.reverse_edges.get(symbol, [])
+            )
+
         return []
 
     def _get_tests(self, symbol: str) -> list[str]:
-        """Adapts to CoverageMap methods in src/repopilot/indexing/coverage_map.py."""
-        for method_name in ("get_tests_for_symbol", "tests_for", "get_covering_tests", "tests_for_symbol"):
-            fn = getattr(self.coverage_map, method_name, None)
+
+        if (
+            hasattr(self.symbol_graph, "symbol_id_of")
+            and hasattr(self.coverage_map, "tests_for")
+        ):
+            sid = self.symbol_graph.symbol_id_of(symbol)
+
+            return self.coverage_map.tests_for([sid]) if sid else []
+
+        for method_name in (
+            "get_tests_for_symbol",
+            "tests_for",
+            "get_covering_tests",
+            "tests_for_symbol",
+        ):
+            fn = getattr(
+                self.coverage_map,
+                method_name,
+                None,
+            )
+
             if callable(fn):
                 return [str(t) for t in fn(symbol)]
 
         if isinstance(self.coverage_map, dict):
-            return [str(t) for t in self.coverage_map.get(symbol, [])]
+            return [
+                str(t)
+                for t in self.coverage_map.get(symbol, [])
+            ]
+
         return []
 
     def compute_impact(

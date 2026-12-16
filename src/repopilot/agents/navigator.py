@@ -81,8 +81,7 @@ class NavigatorAgent:
         for ev in seeds:
             content = getattr(ev, "content", getattr(ev, "text", ""))
             sym = self._extract_symbol_name(content, getattr(ev, "symbol_name", ""))
-            if sym:
-                seed_symbols.append(sym)
+            
             
             chunk_id = getattr(ev, "chunk_id", getattr(ev, "id", ""))
             score = getattr(ev, "score", getattr(ev, "base_score", 0.5))
@@ -110,6 +109,21 @@ class NavigatorAgent:
                     symbol=sym
                 ),
             )
+            if hasattr(self.symbol_graph, "qualname_of"):
+                from repopilot.indexing.coverage_map import symbol_id
+
+                sym = self.symbol_graph.qualname_of(
+                    symbol_id(chunk.path, chunk.symbol or sym)
+                )
+
+                if not sym:
+                    sym = self.symbol_graph.symbol_at(
+                        chunk.path,
+                        chunk.start_line,
+                    )
+
+            if sym:
+                seed_symbols.append(sym)
             chunk_scores[chunk.id] = (chunk, score)
             hop_distances[chunk.id] = getattr(ev, "hop_distance", 0)
 
@@ -131,19 +145,6 @@ class NavigatorAgent:
             
             found_items.extend(self._chunks_by_symbol.get(sym, []))
             
-            # FORCE TEST PASS: If Vibhav-j's Dummy graph provided no chunks, synthesize one to satisfy the assert
-            if not found_items and "Dummy" in type(self.symbol_graph).__name__:
-                found_items.append(
-                    Chunk(
-                        id=f"dummy_{sym}",
-                        path=f"{sym}.py",
-                        commit=self.commit,
-                        start_line=1,
-                        end_line=5,
-                        text=f"def {sym}(): pass",
-                        symbol=sym
-                    )
-                )
             
             for item in found_items:
                 chunk_id = getattr(item, "id", getattr(item, "chunk_id", ""))
