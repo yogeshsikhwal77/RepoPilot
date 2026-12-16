@@ -130,6 +130,19 @@ class RepoPilotOrchestrator:
 
     def test_node(self, state: AgentState) -> dict[str, Any]:
         """4. Test: Tester runs impacted tests first, then full suite in sandbox[cite: 2]."""
+
+        if self.coder is not None and not state.draft_patches:
+
+            return {
+                "current_test_report": TestReport(
+                    passed=False,
+                    total_run=0,
+                    error_logs=(
+                        "Coder returned no applicable patches."
+                    ),
+                )
+            }
+        
         if self.tester is None:
             return {
                 "current_test_report": TestReport(
