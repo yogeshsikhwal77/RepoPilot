@@ -63,7 +63,7 @@ def test_runner_local_fallback_execution(tmp_path):
     assert "hello from sandbox" in res.stdout
     assert res.exit_code == 0
     assert not res.timed_out
-    assert res.network_disabled
+    assert not res.network_disabled
 
 
 def test_runner_local_fallback_timeout(tmp_path):

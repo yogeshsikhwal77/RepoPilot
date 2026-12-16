@@ -6,7 +6,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Iterable, Optional, Sequence
 
-from repopilot.orchestrator.state import Chunk, Citation, Evidence
+from repopilot.orchestrator.state import AgentState, Chunk, Citation, Evidence
 from repopilot.retrieval.impact import ImpactAnalyzer, ImpactSet
 from repopilot.retrieval.reranker import Reranker
 
@@ -63,6 +63,18 @@ class NavigatorAgent:
         m = re.search(r"\b(?:def|class)\s+([a-zA-Z_][a-zA-Z0-9_]*)", text)
         return m.group(1) if m else ""
 
+    def run(self, state: AgentState) -> dict[str, Any]:
+        report = self.navigate(
+            query=state.task_input,
+            seed_evidence=state.collected_evidence,
+        )
+
+        return {
+            "collected_evidence": report.evidence,
+            "impact_set": report.impact_set.covering_tests,
+            "tool_calls": 0,
+        }
+
     def navigate(
         self,
         query: str,
@@ -81,11 +93,10 @@ class NavigatorAgent:
         for ev in seeds:
             content = getattr(ev, "content", getattr(ev, "text", ""))
             sym = self._extract_symbol_name(content, getattr(ev, "symbol_name", ""))
-            
-            
+
             chunk_id = getattr(ev, "chunk_id", getattr(ev, "id", ""))
             score = getattr(ev, "score", getattr(ev, "base_score", 0.5))
-            
+
             if hasattr(ev, "citation") and ev.citation:
                 path = ev.citation.path
                 commit_sha = ev.citation.commit
@@ -136,16 +147,15 @@ class NavigatorAgent:
             hop = impact_set.hop_by_symbol.get(sym, 1)
             if hop == 0:
                 continue
-            
+
             found_items = []
             if hasattr(self.symbol_graph, "chunks_for"):
                 res = self.symbol_graph.chunks_for(sym)
                 if res:
                     found_items.extend(res)
-            
+
             found_items.extend(self._chunks_by_symbol.get(sym, []))
-            
-            
+
             for item in found_items:
                 chunk_id = getattr(item, "id", getattr(item, "chunk_id", ""))
                 if not chunk_id:

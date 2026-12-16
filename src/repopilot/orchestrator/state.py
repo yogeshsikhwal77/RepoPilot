@@ -74,6 +74,7 @@ class TestReport(BaseModel):
     failed_tests: list[str] = Field(default_factory=list)
     impacted_tests: list[str] = Field(default_factory=list)
     ran_full_suite: bool = False
+    network_isolated: bool = False
     error_logs: str = ""
 
 

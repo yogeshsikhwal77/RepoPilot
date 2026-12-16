@@ -41,6 +41,7 @@ class VerifierAgent(BaseAgent):
         router: LLMRouter,
         repo_path: str | Path,
         config: AgentConfig | None = None,
+        require_isolation: bool = False,
     ):
 
         super().__init__(
@@ -49,6 +50,7 @@ class VerifierAgent(BaseAgent):
 
         self.router = router
         self.root = Path(repo_path).resolve()
+        self.require_isolation = require_isolation
 
         self.prompt = (
             Path(__file__).resolve().parents[1]
@@ -78,6 +80,11 @@ class VerifierAgent(BaseAgent):
         ):
             raise ValueError(
                 "A non-empty passing full-suite report is required."
+            )
+
+        if self.require_isolation and not report.network_isolated:
+            raise ValueError(
+                "Tests did not run in a network-isolated sandbox."
             )
 
         if not set(state.impact_set) <= set(report.impacted_tests):
