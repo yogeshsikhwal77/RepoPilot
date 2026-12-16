@@ -78,7 +78,7 @@ class TesterAgent(BaseAgent):
                 self.repo_path,
                 work_repo,
                 ignore=shutil.ignore_patterns(
-                    ".git", "__pycache__", ".pytest_cache", ".venv", "venv", "node_modules"
+                    ".git", "__pycache__", ".pytest_cache", ".venv", "venv", "node_modules",".repos"
                 ),
             )
 
@@ -189,7 +189,7 @@ class TesterAgent(BaseAgent):
 
     def _apply_patch(self, work_repo: Path, patch: Patch) -> None:
         target = (work_repo / patch.filepath).resolve()
-        if not str(target).startswith(str(work_repo.resolve())):
+        if not target.is_relative_to(work_repo.resolve()):
             raise PatchApplyError(f"Unsafe patch filepath outside repo: {patch.filepath}")
 
         diff_text = patch.diff.strip()
@@ -210,7 +210,7 @@ class TesterAgent(BaseAgent):
 
         try:
             git_proc = subprocess.run(
-                ["git", "apply", "--unsafe-paths", str(patch_path)],
+                ["git", "apply", str(patch_path)],
                 cwd=str(work_repo),
                 capture_output=True,
                 text=True,

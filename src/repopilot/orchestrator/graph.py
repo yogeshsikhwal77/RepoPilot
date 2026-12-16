@@ -195,33 +195,81 @@ class RepoPilotOrchestrator:
             "loop_count": new_loop_count,
         }
 
-    def respond_node(self, state: AgentState) -> dict[str, Any]:
-        """6/7. Package final Answer with cited claims, diffs, test report, and run cost[cite: 2]."""
+    def verify_node(
+        self,
+        state: AgentState,
+    ) -> dict[str, Any]:
+
+        if self.verifier is None:
+            return {}
+
+        result = self._call_component(
+            self.verifier,
+            state,
+        )
+
+        if (
+            isinstance(result, dict)
+            and "verification_verdict" in result
+        ):
+            return result
+
+        return {
+            "verification_verdict": Verdict(
+                approved=False,
+                reasoning="Verifier returned no valid verdict.",
+            )
+        }
+
+    def respond_node(
+        self,
+        state: AgentState,
+    ) -> dict[str, Any]:
+
         report = state.current_test_report or TestReport(
             passed=False,
             total_run=0,
             error_logs="No test report generated.",
         )
+
+        verdict = state.verification_verdict
+
+        accepted = self.verifier is None or (
+            verdict is not None
+            and verdict.approved
+            and verdict.executable_checks_passed
+        )
+
         verified_claims = [
             Claim(
                 claim_id=f"claim_{idx + 1}",
                 statement=f"Retrieved evidence from {ev.citation}",
                 citations=[ev.citation],
-                is_verified=report.passed,
+                is_verified=report.passed and accepted,
             )
-            for idx, ev in enumerate(state.collected_evidence[:5])
+            for idx, ev in enumerate(
+                state.collected_evidence[:5]
+            )
         ]
+
         answer = Answer(
-            diffs=list(state.draft_patches),
+            diffs=(
+                list(state.draft_patches)
+                if accepted
+                else []
+            ),
             test_report=report,
-            verified_claims=verified_claims,
+            verified_claims=(
+                verified_claims
+                if accepted and report.passed
+                else []
+            ),
+            verification_verdict=verdict,
             cost_usd=state.cost_usd,
             tokens=state.tokens_used,
         )
-        return {"final_answer": answer}
 
-    # ------------------------------------------------------------------
-    # Conditional routing logic
+        return {"final_answer": answer}
     # ------------------------------------------------------------------
 
     def route_after_test(self, state: AgentState) -> Literal["reflect", "respond"]:
@@ -273,6 +321,7 @@ class RepoPilotOrchestrator:
         workflow.add_node("test", self.test_node)
         workflow.add_node("reflect", self.reflect_node)
         workflow.add_node("respond", self.respond_node)
+        workflow.add_node("verify", self.verify_node)
 
         workflow.add_edge(START, "plan")
         workflow.add_edge("plan", "retrieve")
@@ -283,11 +332,13 @@ class RepoPilotOrchestrator:
             self.route_after_test,
             {
                 "reflect": "reflect",
-                "respond": "respond",
+                "respond": "verify",
             },
         )
         workflow.add_edge("reflect", "draft")
+        workflow.add_edge("verify", "respond")
         workflow.add_edge("respond", END)
+       
         return workflow.compile()
 
     def invoke(self, initial_state: AgentState | dict[str, Any]) -> AgentState:
@@ -314,7 +365,16 @@ class RepoPilotOrchestrator:
             state = self._apply_delta(state, self.test_node(state))
             next_step = self.route_after_test(state)
             if next_step == "respond":
-                state = self._apply_delta(state, self.respond_node(state))
+                state = self._apply_delta(
+                    state,
+                    self.verify_node(state),
+                )
+
+                state = self._apply_delta(
+                    state,
+                    self.respond_node(state),
+                )
+
                 return state
             state = self._apply_delta(state, self.reflect_node(state))
 

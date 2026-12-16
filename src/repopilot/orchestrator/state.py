@@ -88,6 +88,7 @@ class Answer(BaseModel):
     diffs: list[Patch]
     test_report: TestReport
     verified_claims: list[Claim]
+    verification_verdict: Optional[Verdict] = None
     cost_usd: float = 0.0
     tokens: int = 0
 
