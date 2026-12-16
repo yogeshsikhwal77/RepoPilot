@@ -103,7 +103,7 @@ class DockerSandboxRunner:
         cmd.extend(["-w", container_workdir])
 
         # Security hardening
-        cmd.extend(["--security-opt", "no-new-privileges:true","--cap-drop-ALL",])
+        cmd.extend(["--security-opt", "no-new-privileges:true","--cap-drop=ALL",])
         if read_only_root:
             cmd.extend(["--read-only", "--tmpfs", "/tmp:rw,noexec,nosuid,size=512m"])
 

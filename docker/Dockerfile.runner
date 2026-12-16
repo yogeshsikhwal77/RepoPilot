@@ -1,0 +1,21 @@
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PYTHONPATH=/workspace \
+    PYTEST_ADDOPTS="-p no:cacheprovider"
+
+RUN python -m pip install --no-cache-dir \
+    pytest==9.0.2 \
+    pytest-asyncio==1.3.0
+
+RUN groupadd --gid 10001 sandbox && \
+    useradd --uid 10001 --gid sandbox \
+    --create-home sandbox
+
+WORKDIR /workspace
+
+USER sandbox
+
+CMD ["pytest", "-q"]
