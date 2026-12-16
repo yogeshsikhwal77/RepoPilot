@@ -172,6 +172,18 @@ def main() -> int:
         description="AI-powered repository repair assistant",
     )
 
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(
+            encoding="utf-8",
+            errors="replace",
+        )
+    
+    if hasattr(sys.stderr, "reconfigure"):
+        sys.stderr.reconfigure(
+            encoding="utf-8",
+            errors="replace",
+        )
+
     subparsers = parser.add_subparsers(
         dest="command",
         required=True,

@@ -1,0 +1,47 @@
+[
+  {
+    "task": "percentage",
+    "resolved": true,
+    "regressed": false,
+    "tokens": 2811,
+    "llm_calls": 3,
+    "seconds": 19.77,
+    "status": "resolved"
+  },
+  {
+    "task": "maximum",
+    "resolved": true,
+    "regressed": false,
+    "tokens": 2898,
+    "llm_calls": 3,
+    "seconds": 15.72,
+    "status": "resolved"
+  },
+  {
+    "task": "palindrome",
+    "resolved": true,
+    "regressed": false,
+    "tokens": 2678,
+    "llm_calls": 3,
+    "seconds": 15.9,
+    "status": "resolved"
+  },
+  {
+    "task": "average",
+    "resolved": true,
+    "regressed": false,
+    "tokens": 2915,
+    "llm_calls": 3,
+    "seconds": 17.09,
+    "status": "resolved"
+  },
+  {
+    "task": "free_shipping",
+    "resolved": true,
+    "regressed": false,
+    "tokens": 2744,
+    "llm_calls": 3,
+    "seconds": 16.46,
+    "status": "resolved"
+  }
+]
