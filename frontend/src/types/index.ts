@@ -81,3 +81,34 @@ export interface AgentEvent {
   tool_calls: number
   created_at: string
 }
+
+export interface BenchmarkReport {
+  retrieval: {
+    config: string
+    tasks: number
+    runs: number
+    recall_at_5: number
+    recall_at_10: number
+  }[]
+
+  synthetic: {
+    task: string
+    resolved: boolean
+    regressed: boolean | null
+    tokens: number | null
+    seconds: number | null
+    status: string
+  }[]
+
+  independent: {
+    instance: string
+    generated: boolean
+    resolved: boolean
+  }[]
+
+  feedback: {
+    attempt: string
+    instance: string
+    resolved: boolean
+  }[]
+}

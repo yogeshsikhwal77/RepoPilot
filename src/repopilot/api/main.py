@@ -1,21 +1,22 @@
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from pathlib import Path
+from threading import BoundedSemaphore
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from sqlalchemy import update
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from repopilot.api.database import Base, create_database
+from repopilot.api.models import RepairJob, utc_now
+
 from repopilot.api.routes.health import router as health_router
 from repopilot.api.routes.repairs import router as repairs_router
 from repopilot.api.routes.events import router as events_router
-
-from concurrent.futures import ThreadPoolExecutor
-from threading import BoundedSemaphore
-from repopilot.api.routes.events import router as events_router
-from sqlalchemy import update
-
-from repopilot.api.models import RepairJob, utc_now
+from repopilot.api.routes.benchmarks import router as benchmarks_router
 
 
 DEFAULT_DB_PATH = (
@@ -24,14 +25,31 @@ DEFAULT_DB_PATH = (
     / "repopilot.db"
 )
 
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
+
+DEFAULT_FRONTEND_DIR = (
+    PROJECT_ROOT
+    / "frontend"
+    / "dist"
+)
+
 
 def create_app(
     db_path: Path | None = None,
+    *,
+    frontend_dir: Path | None = None,
 ) -> FastAPI:
+
     database_path = (
         db_path
         if db_path is not None
         else DEFAULT_DB_PATH
+    )
+
+    dist = (
+        frontend_dir
+        if frontend_dir is not None
+        else DEFAULT_FRONTEND_DIR
     )
 
     @asynccontextmanager
@@ -54,6 +72,7 @@ def create_app(
 
             app.state.job_slots = BoundedSemaphore(5)
 
+            # Recover interrupted jobs after server restart.
             with session_factory() as session:
                 session.execute(
                     update(RepairJob)
@@ -91,6 +110,10 @@ def create_app(
         lifespan=lifespan,
     )
 
+    # --------------------------------------------------
+    # Middleware
+    # --------------------------------------------------
+
     application.add_middleware(
         TrustedHostMiddleware,
         allowed_hosts=[
@@ -107,8 +130,15 @@ def create_app(
         ],
         allow_credentials=False,
         allow_methods=["GET", "POST"],
-        allow_headers=["Content-Type","Last-Event-ID"],
+        allow_headers=[
+            "Content-Type",
+            "Last-Event-ID",
+        ],
     )
+
+    # --------------------------------------------------
+    # API routes
+    # --------------------------------------------------
 
     application.include_router(
         health_router,
@@ -125,8 +155,63 @@ def create_app(
         prefix="/api",
     )
 
+    application.include_router(
+        benchmarks_router,
+        prefix="/api",
+    )
+
+    # --------------------------------------------------
+    # Frontend serving
+    # --------------------------------------------------
+
+    index_file = dist / "index.html"
+    assets_dir = dist / "assets"
+
+    frontend_ready = (
+        index_file.is_file()
+        and assets_dir.is_dir()
+    )
+
+    def serve_frontend():
+        return FileResponse(
+            index_file,
+            media_type="text/html",
+            headers={
+                "Cache-Control": "no-cache",
+            },
+        )
+
+    if frontend_ready:
+        application.mount(
+            "/assets",
+            StaticFiles(directory=assets_dir),
+            name="frontend-assets",
+        )
+
+        # Support direct navigation and browser refresh
+        # for React Router pages.
+        for route in (
+            "/history",
+            "/benchmarks",
+            "/settings",
+            "/repairs/{repair_id}",
+        ):
+            application.add_api_route(
+                route,
+                serve_frontend,
+                methods=["GET"],
+                include_in_schema=False,
+            )
+
+    # --------------------------------------------------
+    # Root endpoint
+    # --------------------------------------------------
+
     @application.get("/", tags=["System"])
     def root():
+        if frontend_ready:
+            return serve_frontend()
+
         return {
             "name": "RepoPilot",
             "version": application.version,

@@ -10,6 +10,8 @@ import {
   Database,
   BookOpen,
   ChevronRight,
+  BarChart3,
+  Settings,
 } from "lucide-react"
 
 import { NavLink } from "react-router-dom"
@@ -45,6 +47,17 @@ export function Sidebar({
       title: "Repair history",
       icon: History,
       path: "/history",
+    },
+
+    {
+      title: "Benchmarks",
+      icon: BarChart3,
+      path: "/benchmarks",
+    },
+    {
+      title: "Settings",
+      icon: Settings,
+      path: "/settings",
     },
   ]
 

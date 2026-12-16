@@ -170,3 +170,106 @@ def test_invalid_pagination(client):
     )
 
     assert response.status_code == 422
+
+
+def test_benchmark_reports(client):
+    response = client.get("/api/benchmarks")
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert len(data["retrieval"]) == 4
+
+    assert len(data["synthetic"]) == 5
+    assert all(row["resolved"] for row in data["synthetic"])
+
+    assert len(data["independent"]) == 8
+
+    assert sum(
+        row["generated"]
+        for row in data["independent"]
+    ) == 5
+
+    assert sum(
+        row["resolved"]
+        for row in data["independent"]
+    ) == 1
+
+    assert [
+        row["resolved"]
+        for row in data["feedback"]
+    ] == [False, True]
+
+
+def test_missing_benchmark_reports(client, monkeypatch, tmp_path):
+    from repopilot.api.routes import benchmarks
+
+    monkeypatch.setattr(
+        benchmarks,
+        "REPORTS_DIR",
+        tmp_path,
+    )
+
+    response = client.get("/api/benchmarks")
+
+    assert response.status_code == 503
+
+def test_production_frontend(tmp_path):
+    dist = tmp_path / "dist"
+    assets = dist / "assets"
+
+    assets.mkdir(parents=True)
+
+    (dist / "index.html").write_text(
+        "<html>RepoPilot dashboard</html>",
+        encoding="utf-8",
+    )
+
+    (assets / "app.js").write_text(
+        "console.log('RepoPilot')",
+        encoding="utf-8",
+    )
+
+    application = create_app(
+        db_path=tmp_path / "test.db",
+        frontend_dir=dist,
+    )
+
+    with TestClient(
+        application,
+        base_url="http://localhost",
+    ) as client:
+
+        for route in (
+            "/",
+            "/history",
+            "/benchmarks",
+            "/settings",
+            "/repairs/example",
+        ):
+            response = client.get(route)
+
+            assert response.status_code == 200
+            assert "RepoPilot dashboard" in response.text
+
+        assert client.get("/assets/app.js").status_code == 200
+
+        assert client.get("/api/health").json()["status"] == "healthy"
+
+        assert client.get("/api/nonexistent").status_code == 404
+
+
+def test_api_without_frontend(tmp_path):
+    application = create_app(
+        db_path=tmp_path / "test.db",
+        frontend_dir=tmp_path / "missing",
+    )
+
+    with TestClient(
+        application,
+        base_url="http://localhost",
+    ) as client:
+
+        assert client.get("/").json()["name"] == "RepoPilot"
+        assert client.get("/api/health").status_code == 200

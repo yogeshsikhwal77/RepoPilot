@@ -9,6 +9,7 @@ import type {
   RepairRequest,
   RepairAccepted,
   RepairStatus,
+  BenchmarkReport,
 } from "@/types"
 
 const api = axios.create({
@@ -113,4 +114,12 @@ export function formatDuration(
   return `${Math.floor(value / 60)}m ${Math.floor(
     value % 60,
   )}s`
+}
+
+export async function getBenchmarks(): Promise<BenchmarkReport> {
+  const response = await api.get<BenchmarkReport>(
+    "/benchmarks",
+  )
+
+  return response.data
 }

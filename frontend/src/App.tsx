@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { lazy, Suspense, useState } from "react"
 
 import {
   Routes,
@@ -29,10 +29,34 @@ import {
 import { Sidebar } from "@/components/layout/Sidebar"
 import { Header } from "@/components/layout/Header"
 import { StatCards } from "@/components/dashboard/StatCards"
-import { Analytics } from "@/components/dashboard/Analytics"
 import { RepairTable } from "@/components/dashboard/RepairTable"
 import { NewRepair } from "@/components/repair/NewRepair"
-import { RepairDetails } from "@/components/repair/RepairDetails"
+
+// Lazy-loaded components for smaller initial bundles.
+
+const Analytics = lazy(() =>
+  import("@/components/dashboard/Analytics").then((module) => ({
+    default: module.Analytics,
+  })),
+)
+
+const RepairDetails = lazy(() =>
+  import("@/components/repair/RepairDetails").then((module) => ({
+    default: module.RepairDetails,
+  })),
+)
+
+const BenchmarksPage = lazy(() =>
+  import("@/pages/BenchmarksPage").then((module) => ({
+    default: module.BenchmarksPage,
+  })),
+)
+
+const SettingsPage = lazy(() =>
+  import("@/pages/SettingsPage").then((module) => ({
+    default: module.SettingsPage,
+  })),
+)
 
 function LoadingDashboard() {
   return (
@@ -230,16 +254,20 @@ export default function App() {
     ? "Dashboard"
     : location.pathname === "/history"
       ? "Repair history"
-      : "Repair details"
+      : location.pathname === "/benchmarks"
+        ? "Benchmarks"
+        : location.pathname === "/settings"
+          ? "Settings"
+          : "Repair details"
 
   const [today] = useState(() =>
-  new Date().toLocaleDateString("en-IN", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  }),
-)
+    new Date().toLocaleDateString("en-IN", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    }),
+  )
 
   const dashboardContent =
     stats.isLoading || repairs.isLoading ? (
@@ -273,10 +301,19 @@ export default function App() {
 
         <StatCards stats={stats.data} />
 
-        <Analytics
-          stats={stats.data}
-          repairs={repairs.data}
-        />
+        <Suspense
+          fallback={
+            <div className="grid gap-5 xl:grid-cols-[1.8fr_1fr]">
+              <div className="panel h-96 animate-pulse bg-muted" />
+              <div className="panel h-96 animate-pulse bg-muted" />
+            </div>
+          }
+        >
+          <Analytics
+            stats={stats.data}
+            repairs={repairs.data}
+          />
+        </Suspense>
 
         <RepairTable repairs={repairs.data} />
       </div>
@@ -314,29 +351,41 @@ export default function App() {
         />
 
         <main className="mx-auto max-w-[1800px] p-4 sm:p-6 lg:p-8">
-          <Routes>
-            <Route
-              path="/"
-              element={dashboardContent}
-            />
+          <Suspense fallback={<LoadingDashboard />}>
+            <Routes>
+              <Route
+                path="/"
+                element={dashboardContent}
+              />
 
-            <Route
-              path="/history"
-              element={<HistoryPage />}
-            />
+              <Route
+                path="/history"
+                element={<HistoryPage />}
+              />
 
-            <Route
-              path="/repairs/:id"
-              element={
-                <RepairDetails key={location.pathname} />
-              }
-            />
+              <Route
+                path="/repairs/:id"
+                element={
+                  <RepairDetails key={location.pathname} />
+                }
+              />
 
-            <Route
-              path="*"
-              element={<Navigate to="/" replace />}
-            />
-          </Routes>
+              <Route
+                path="/benchmarks"
+                element={<BenchmarksPage />}
+              />
+
+              <Route
+                path="/settings"
+                element={<SettingsPage />}
+              />
+
+              <Route
+                path="*"
+                element={<Navigate to="/" replace />}
+              />
+            </Routes>
+          </Suspense>
         </main>
       </div>
 
