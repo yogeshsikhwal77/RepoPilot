@@ -1,0 +1,101 @@
+[
+  {
+    "task_id": "astropy__astropy-12907",
+    "repo": "astropy/astropy",
+    "base_commit": "d16bfe05a744909de4b27f5875fe0d4ed41ce607",
+    "fail_to_pass": 2,
+    "pass_to_pass": 13,
+    "repository_available": true,
+    "commit_available": true,
+    "test_patch_applicable": true,
+    "status": "ready"
+  },
+  {
+    "task_id": "django__django-11099",
+    "repo": "django/django",
+    "base_commit": "d26b2424437dabeeca94d7900b37d2df4410da0c",
+    "fail_to_pass": 3,
+    "pass_to_pass": 19,
+    "repository_available": true,
+    "commit_available": true,
+    "test_patch_applicable": true,
+    "status": "ready"
+  },
+  {
+    "task_id": "django__django-11179",
+    "repo": "django/django",
+    "base_commit": "19fc6376ce67d01ca37a91ef2f55ef769f50513a",
+    "fail_to_pass": 1,
+    "pass_to_pass": 40,
+    "repository_available": true,
+    "commit_available": true,
+    "test_patch_applicable": true,
+    "status": "ready"
+  },
+  {
+    "task_id": "matplotlib__matplotlib-23913",
+    "repo": "matplotlib/matplotlib",
+    "base_commit": "5c4595267ccd3daf78f5fd05693b7ecbcd575c1e",
+    "fail_to_pass": 2,
+    "pass_to_pass": 101,
+    "repository_available": true,
+    "commit_available": true,
+    "test_patch_applicable": true,
+    "status": "ready"
+  },
+  {
+    "task_id": "pallets__flask-4045",
+    "repo": "pallets/flask",
+    "base_commit": "d8c37f43724cd9fb0870f77877b7c4c7e38a19e0",
+    "fail_to_pass": 2,
+    "pass_to_pass": 50,
+    "repository_available": true,
+    "commit_available": true,
+    "test_patch_applicable": true,
+    "status": "ready"
+  },
+  {
+    "task_id": "psf__requests-2674",
+    "repo": "psf/requests",
+    "base_commit": "0be38a0c37c59c4b66ce908731da15b401655113",
+    "fail_to_pass": 12,
+    "pass_to_pass": 142,
+    "repository_available": true,
+    "commit_available": true,
+    "test_patch_applicable": true,
+    "status": "ready"
+  },
+  {
+    "task_id": "pytest-dev__pytest-5221",
+    "repo": "pytest-dev/pytest",
+    "base_commit": "4a2fdce62b73944030cff9b3e52862868ca9584d",
+    "fail_to_pass": 2,
+    "pass_to_pass": 170,
+    "repository_available": true,
+    "commit_available": true,
+    "test_patch_applicable": true,
+    "status": "ready"
+  },
+  {
+    "task_id": "scikit-learn__scikit-learn-13439",
+    "repo": "scikit-learn/scikit-learn",
+    "base_commit": "a62775e99f2a5ea3d51db7160fad783f6cd8a4c5",
+    "fail_to_pass": 1,
+    "pass_to_pass": 40,
+    "repository_available": true,
+    "commit_available": true,
+    "test_patch_applicable": true,
+    "status": "ready"
+  },
+  {
+    "task_id": "sympy__sympy-14774",
+    "repo": "sympy/sympy",
+    "base_commit": "8fc63c2d71752389a44367b8ef4aba8a91af6a45",
+    "fail_to_pass": 1,
+    "pass_to_pass": 114,
+    "repository_available": true,
+    "commit_available": true,
+    "test_patch_applicable": true,
+    "status": "ready"
+  }
+]
