@@ -161,3 +161,18 @@ Before returning the JSON response, verify that:
 - All JSON objects and arrays are complete.
 
 Prefer a small, justified repair over a speculative rewrite.
+
+## Control-flow correctness
+
+- Replace incorrect statements directly whenever possible.
+- Never insert a corrected return statement immediately before
+  an existing incorrect return statement.
+- Never introduce unreachable code.
+- Preserve the original control-flow structure unless the
+  issue explicitly requires changing it.
+- Keep return statements inside their intended conditional blocks.
+- Do not combine multiple statements on one line using semicolons.
+- Remove obsolete statements when replacing their behavior.
+- Ensure every introduced statement serves a necessary purpose.
+- Before returning edits, mentally reconstruct the modified
+  function and verify its control flow.

@@ -135,3 +135,106 @@ def test_context_budget_is_respected():
     )
 
     assert len(selected) == 2
+
+
+def test_rejects_duplicate_return():
+    original = (
+        "def calculate(price, discount):\n"
+        "    return price + discount\n"
+    )
+
+    changed = (
+        "def calculate(price, discount):\n"
+        "    return price - discount\n"
+        "    return price + discount\n"
+    )
+
+    with pytest.raises(ValueError, match="unreachable"):
+        CoderAgent._validate_python_patch(
+            "pricing.py",
+            original,
+            changed,
+            [],
+        )
+
+
+def test_accepts_direct_return_replacement():
+    original = (
+        "def calculate(price, discount):\n"
+        "    return price + discount\n"
+    )
+
+    changed = (
+        "def calculate(price, discount):\n"
+        "    return price - discount\n"
+    )
+
+    CoderAgent._validate_python_patch(
+        "pricing.py",
+        original,
+        changed,
+        [],
+    )
+
+
+def test_accepts_conditional_returns():
+    original = (
+        "def calculate(x):\n"
+        "    return x\n"
+    )
+
+    changed = (
+        "def calculate(x):\n"
+        "    if x < 0:\n"
+        "        return 0\n"
+        "    return x\n"
+    )
+
+    CoderAgent._validate_python_patch(
+        "calc.py",
+        original,
+        changed,
+        [],
+    )
+
+
+def test_rejects_unreachable_after_raise():
+    original = (
+        "def calculate(x):\n"
+        "    return x\n"
+    )
+
+    changed = (
+        "def calculate(x):\n"
+        "    raise ValueError('Invalid')\n"
+        "    return x\n"
+    )
+
+    with pytest.raises(ValueError, match="unreachable"):
+        CoderAgent._validate_python_patch(
+            "calc.py",
+            original,
+            changed,
+            [],
+        )
+
+
+def test_preserves_existing_unreachable_code():
+    original = (
+        "def calculate(x):\n"
+        "    return x\n"
+        "    print('existing')\n"
+    )
+
+    changed = (
+        "def calculate(x):\n"
+        "    return x + 1\n"
+        "    print('existing')\n"
+    )
+
+    CoderAgent._validate_python_patch(
+        "calc.py",
+        original,
+        changed,
+        [],
+    )

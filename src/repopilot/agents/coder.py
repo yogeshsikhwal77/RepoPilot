@@ -7,6 +7,8 @@ import json
 import re
 from pathlib import Path, PurePosixPath
 from textwrap import dedent
+import ast
+from collections import Counter
 
 from pydantic import BaseModel, Field
 
@@ -127,6 +129,47 @@ class CoderAgent(BaseAgent):
         return evidence, files, context
 
     @staticmethod
+    def _unreachable_statements(source: str) -> Counter:
+        """Find statements following unconditional control transfers."""
+
+        tree = ast.parse(source)
+
+        unreachable = Counter()
+
+        terminators = (
+            ast.Return,
+            ast.Raise,
+            ast.Break,
+            ast.Continue,
+        )
+
+        for node in ast.walk(tree):
+            for field in ("body", "orelse", "finalbody"):
+                statements = getattr(node, field, None)
+
+                if not isinstance(statements, list):
+                    continue
+
+                terminated = False
+
+                for statement in statements:
+                    if not isinstance(statement, ast.stmt):
+                        continue
+
+                    if terminated:
+                        signature = ast.dump(
+                            statement,
+                            include_attributes=False,
+                        )
+                        unreachable[signature] += 1
+
+                    if isinstance(statement, terminators):
+                        terminated = True
+
+        return unreachable
+
+
+    @staticmethod
     def _validate_python_patch(
         path: str,
         original: str,
@@ -134,10 +177,10 @@ class CoderAgent(BaseAgent):
         ordered: list,
     ) -> None:
         """Validate generated Python and detect unsafe dedentation."""
-    
+
         if not path.endswith(".py"):
             return
-    
+
         try:
             compile(
                 changed,
@@ -145,41 +188,60 @@ class CoderAgent(BaseAgent):
                 "exec",
                 dont_inherit=True,
             )
-    
+
         except SyntaxError as exc:
             raise ValueError(
                 f"Invalid Python patch in {path}:"
                 f"{exc.lineno}: {exc.msg}"
             ) from exc
-    
+
+        try:
+            previous_unreachable = (
+                CoderAgent._unreachable_statements(original)
+            )
+        except SyntaxError:
+            previous_unreachable = Counter()
+
+        new_unreachable = (
+            CoderAgent._unreachable_statements(changed)
+        )
+
+        introduced = new_unreachable - previous_unreachable
+
+        if introduced:
+            raise ValueError(
+                f"Generated patch introduces unreachable "
+                f"code in {path}"
+            )
+
         original_lines = original.splitlines()
-    
+
         for edit, _ in ordered:
             if edit.start_line != edit.end_line:
                 continue
-    
+
             if not edit.replacement_lines:
                 continue
-    
+
             old_line = original_lines[edit.start_line - 1]
             new_line = edit.replacement_lines[0]
-    
+
             if not new_line.strip():
                 continue
-    
+
             old_expanded = old_line.expandtabs(8)
             new_expanded = new_line.expandtabs(8)
-    
+
             old_indent = (
                 len(old_expanded)
                 - len(old_expanded.lstrip())
             )
-    
+
             new_indent = (
                 len(new_expanded)
                 - len(new_expanded.lstrip())
             )
-    
+
             if (
                 old_line.lstrip().startswith("return ")
                 and new_indent < old_indent
@@ -427,13 +489,13 @@ class CoderAgent(BaseAgent):
         def priority(item):
             path = PurePosixPath(item["path"].lower())
             parts = set(path.parts)
-        
+
             is_test = (
                 bool({"test", "tests"} & parts)
                 or path.name.startswith("test_")
                 or path.name.endswith("_test.py")
             )
-        
+
             is_vendor = bool(
                 {
                     "vendor",
@@ -442,16 +504,16 @@ class CoderAgent(BaseAgent):
                     "packages",
                 } & parts
             )
-        
+
             if is_test:
                 return 0
-        
+
             if is_vendor:
                 return 1
-        
+
             return 2
-        
-        
+
+
         ranked = sorted(
             context,
             key=lambda item: (
@@ -530,7 +592,7 @@ class CoderAgent(BaseAgent):
             selection_query += (
                 "\n" + state.reflection_notes[-1][:600]
             )
-        
+
         context = self._select_context(
             context=context,
             issue=selection_query,
