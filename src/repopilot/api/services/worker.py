@@ -9,6 +9,10 @@ from repopilot.api.services.repair_service import (
     RepairExecutionError,
     execute_repair,
 )
+from repopilot.api.services.instrumentation import (
+    event_context,
+    publish_pipeline_event,
+)
 
 
 logger = logging.getLogger(__name__)
@@ -47,10 +51,29 @@ def run_repair_job(
 
             issue = job.issue
 
-        result = execute_repair(
-            repo_path=repo_path,
-            issue=issue,
-        )
+        with event_context(session_factory, job_id):
+            publish_pipeline_event(
+                "pipeline_started",
+                "Repair pipeline started",
+            )
+
+            try:
+                result = execute_repair(
+                    repo_path=repo_path,
+                    issue=issue,
+                )
+
+            except Exception:
+                publish_pipeline_event(
+                    "pipeline_failed",
+                    "Repair pipeline failed",
+                )
+                raise
+
+            publish_pipeline_event(
+                "pipeline_completed",
+                f"Repair pipeline finished: {result['status']}",
+            )
 
         with session_factory() as session:
             session.execute(
@@ -69,7 +92,7 @@ def run_repair_job(
             session.commit()
 
     except Exception as exc:
-        logger.error(
+        logger.exception(
             "Repair job %s failed with %s",
             job_id,
             type(exc).__name__,

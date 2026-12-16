@@ -6,6 +6,11 @@ from repopilot.orchestrator.state import AgentState
 from repopilot.runtime import build_orchestrator
 from repopilot.sandbox.runner import DockerSandboxRunner
 
+from repopilot.api.services.instrumentation import (
+    instrument_orchestrator,
+    publish_pipeline_event,
+)
+
 
 class RepairExecutionError(RuntimeError):
     pass
@@ -17,6 +22,7 @@ def execute_repair(
 ) -> dict:
     started = perf_counter()
 
+    # 1. Validate Docker sandbox
     runner = DockerSandboxRunner(
         allow_local_fallback=False,
     )
@@ -26,7 +32,24 @@ def execute_repair(
             "Docker is unavailable. Start Docker Desktop."
         )
 
+    publish_pipeline_event(
+        "docker_ready",
+        "Docker sandbox is available",
+    )
+
+    # 2. Initialize live LLM router
     router = build_live_router()
+
+    publish_pipeline_event(
+        "llm_ready",
+        "LLM router initialized successfully",
+    )
+
+    # 3. Build repository index
+    publish_pipeline_event(
+        "indexing_started",
+        "Building repository index",
+    )
 
     orchestrator = build_orchestrator(
         repo_path,
@@ -35,12 +58,27 @@ def execute_repair(
         sandbox_runner=runner,
     )
 
+    publish_pipeline_event(
+        "indexing_completed",
+        "Repository index built successfully",
+    )
+
+    # 4. Connect live agent events
+    instrument_orchestrator(orchestrator)
+
+    publish_pipeline_event(
+        "agents_ready",
+        "Agent instrumentation initialized",
+    )
+
+    # 5. Execute repair pipeline
     result = orchestrator.invoke(
         AgentState(task_input=issue)
     )
 
     elapsed = perf_counter() - started
 
+    # 6. Validate final answer
     answer = result.final_answer
 
     if answer is None:
@@ -56,11 +94,13 @@ def execute_repair(
             "Repair pipeline returned no test report."
         )
 
+    # 7. Collect generated patches
     patch_text = "".join(
         patch.diff.rstrip("\n") + "\n"
         for patch in (answer.diffs or [])
     )
 
+    # 8. Enforce strict verification
     approved = bool(
         verdict
         and verdict.approved
@@ -72,6 +112,7 @@ def execute_repair(
         and patch_text.strip()
     )
 
+    # 9. Return execution metrics
     return {
         "status": "verified" if approved else "rejected",
         "tokens_used": result.tokens_used,

@@ -8,10 +8,11 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from repopilot.api.database import Base, create_database
 from repopilot.api.routes.health import router as health_router
 from repopilot.api.routes.repairs import router as repairs_router
+from repopilot.api.routes.events import router as events_router
 
 from concurrent.futures import ThreadPoolExecutor
 from threading import BoundedSemaphore
-
+from repopilot.api.routes.events import router as events_router
 from sqlalchemy import update
 
 from repopilot.api.models import RepairJob, utc_now
@@ -106,7 +107,7 @@ def create_app(
         ],
         allow_credentials=False,
         allow_methods=["GET", "POST"],
-        allow_headers=["Content-Type"],
+        allow_headers=["Content-Type","Last-Event-ID"],
     )
 
     application.include_router(
@@ -116,6 +117,11 @@ def create_app(
 
     application.include_router(
         repairs_router,
+        prefix="/api",
+    )
+
+    application.include_router(
+        events_router,
         prefix="/api",
     )
 

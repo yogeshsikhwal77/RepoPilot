@@ -11,6 +11,7 @@ from sqlalchemy import (
     Text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import ForeignKey
 
 from repopilot.api.database import Base
 
@@ -132,4 +133,51 @@ class RepairJob(Base):
     completed_at: Mapped[datetime | None] = mapped_column(
         DateTime,
         nullable=True,
+    )
+
+
+class RepairEvent(Base):
+    __tablename__ = "repair_events"
+
+    id: Mapped[int] = mapped_column(
+        Integer,
+        primary_key=True,
+        autoincrement=True,
+    )
+
+    job_id: Mapped[str] = mapped_column(
+        ForeignKey("repair_jobs.id"),
+        index=True,
+        nullable=False,
+    )
+
+    agent: Mapped[str] = mapped_column(
+        String(64),
+        nullable=False,
+    )
+
+    event_type: Mapped[str] = mapped_column(
+        String(64),
+        nullable=False,
+    )
+
+    message: Mapped[str] = mapped_column(
+        Text,
+        nullable=False,
+    )
+
+    tokens_used: Mapped[int] = mapped_column(
+        Integer,
+        default=0,
+    )
+
+    tool_calls: Mapped[int] = mapped_column(
+        Integer,
+        default=0,
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        default=utc_now,
+        index=True,
     )
