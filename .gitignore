@@ -137,4 +137,13 @@ eval/reports/*.jsonl
 
 .env
 demo_repo/
+
+eval/.repos/
+eval/tasks/
+eval/cache/
+eval/workspaces/
+eval/predictions/
+
 artifacts/
+
+eval/logs/
