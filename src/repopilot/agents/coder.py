@@ -127,6 +127,70 @@ class CoderAgent(BaseAgent):
         return evidence, files, context
 
     @staticmethod
+    def _validate_python_patch(
+        path: str,
+        original: str,
+        changed: str,
+        ordered: list,
+    ) -> None:
+        """Validate generated Python and detect unsafe dedentation."""
+    
+        if not path.endswith(".py"):
+            return
+    
+        try:
+            compile(
+                changed,
+                path,
+                "exec",
+                dont_inherit=True,
+            )
+    
+        except SyntaxError as exc:
+            raise ValueError(
+                f"Invalid Python patch in {path}:"
+                f"{exc.lineno}: {exc.msg}"
+            ) from exc
+    
+        original_lines = original.splitlines()
+    
+        for edit, _ in ordered:
+            if edit.start_line != edit.end_line:
+                continue
+    
+            if not edit.replacement_lines:
+                continue
+    
+            old_line = original_lines[edit.start_line - 1]
+            new_line = edit.replacement_lines[0]
+    
+            if not new_line.strip():
+                continue
+    
+            old_expanded = old_line.expandtabs(8)
+            new_expanded = new_line.expandtabs(8)
+    
+            old_indent = (
+                len(old_expanded)
+                - len(old_expanded.lstrip())
+            )
+    
+            new_indent = (
+                len(new_expanded)
+                - len(new_expanded.lstrip())
+            )
+    
+            if (
+                old_line.lstrip().startswith("return ")
+                and new_indent < old_indent
+            ):
+                raise ValueError(
+                    f"Replacement unexpectedly dedents "
+                    f"a return statement in {path}:"
+                    f"{edit.start_line}"
+                )
+
+    @staticmethod
     def _build_patches(
         content: str,
         evidence,
@@ -232,6 +296,13 @@ class CoderAgent(BaseAgent):
 
             if original.endswith("\n") and updated:
                 changed += eol
+
+            CoderAgent._validate_python_patch(
+                path,
+                original,
+                changed,
+                ordered,
+            )
 
             diff = "".join(
                 line
@@ -353,9 +424,40 @@ class CoderAgent(BaseAgent):
 
             return relevance
 
+        def priority(item):
+            path = PurePosixPath(item["path"].lower())
+            parts = set(path.parts)
+        
+            is_test = (
+                bool({"test", "tests"} & parts)
+                or path.name.startswith("test_")
+                or path.name.endswith("_test.py")
+            )
+        
+            is_vendor = bool(
+                {
+                    "vendor",
+                    "_vendor",
+                    "vendored",
+                    "packages",
+                } & parts
+            )
+        
+            if is_test:
+                return 0
+        
+            if is_vendor:
+                return 1
+        
+            return 2
+        
+        
         ranked = sorted(
             context,
-            key=score,
+            key=lambda item: (
+                priority(item),
+                score(item),
+            ),
             reverse=True,
         )
 
@@ -422,9 +524,16 @@ class CoderAgent(BaseAgent):
                 f"{len(chr(10).join(item['lines']))} chars"
             )
 
+        selection_query = state.task_input
+
+        if state.reflection_notes:
+            selection_query += (
+                "\n" + state.reflection_notes[-1][:600]
+            )
+        
         context = self._select_context(
             context=context,
-            issue=state.task_input,
+            issue=selection_query,
             max_chars=11000,
             max_chunks=10,
         )
@@ -555,4 +664,3 @@ class CoderAgent(BaseAgent):
         return {
             "draft_patches": patches,
         }
-

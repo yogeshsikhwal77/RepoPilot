@@ -5,7 +5,7 @@ from repopilot.agents.verifier import VerifierAgent
 from repopilot.agents.coder import CoderAgent
 from repopilot.orchestrator.graph import RepoPilotOrchestrator
 from repopilot.orchestrator.state import AgentState, TestReport
-
+from repopilot.orchestrator.state import Patch
 from tests.unit.test_planner_coder import example, router
 
 
@@ -141,22 +141,27 @@ def test_verifier_rejects_unjustified_patch(tmp_path):
 
 
 def test_verifier_rejects_syntax_error(tmp_path):
-
-    _, evidence, payload = example(tmp_path)
-
-    payload["edits"][0]["replacement_lines"] = [
-        "    return a +"
-    ]
+    _, evidence, _ = example(tmp_path)
 
     state = AgentState(
         task_input="Fix add",
         collected_evidence=[evidence],
     )
 
-    state.draft_patches = CoderAgent(
-        router(payload),
-        tmp_path,
-    ).run(state)["draft_patches"]
+    state.draft_patches = [
+        Patch(
+            filepath="calc.py",
+            base_commit="abc123",
+            diff=(
+                "--- a/calc.py\n"
+                "+++ b/calc.py\n"
+                "@@ -1,2 +1,2 @@\n"
+                " def add(a, b):\n"
+                "-    return a - b\n"
+                "+    return a +\n"
+            ),
+        )
+    ]
 
     state.current_test_report = TestReport(
         passed=True,
@@ -164,13 +169,11 @@ def test_verifier_rejects_syntax_error(tmp_path):
         ran_full_suite=True,
     )
 
-    llm = router({
-        "approved": True,
-        "reasoning": "Approve",
-    })
-
     verdict = VerifierAgent(
-        llm,
+        router({
+            "approved": True,
+            "reasoning": "Approve",
+        }),
         tmp_path,
     ).run(state)["verification_verdict"]
 

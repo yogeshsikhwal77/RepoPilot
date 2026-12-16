@@ -168,9 +168,9 @@ def generate_prediction(task_id,retry=False):
         before_expansion = len(state.collected_evidence)
 
         state = expand_methods(root, state)
-        
+
         after_expansion = len(state.collected_evidence)
-        
+
         print(
             f"[Navigator] Evidence expanded: "
             f"{before_expansion} -> {after_expansion}"
@@ -266,7 +266,7 @@ def generate_prediction(task_id,retry=False):
         )
 
         patch_path.write_bytes(
-            patch_text.encode("utf-8")  
+            patch_text.encode("utf-8")
 
         )
 
