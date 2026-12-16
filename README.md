@@ -1,207 +1,235 @@
-# RepoPilot v4.1
-https://repopilot-six.vercel.app/
+# RepoPilot
 
-A verified multi-agent coding assistant for large repositories. This version proves it with numbers (evaluation first), makes the core algorithms visible (AST, call graph, hybrid search, graph traversal), hardens the sandbox and verifier, and measures cost control. Memory stays a stretch goal. Kubernetes, Terraform, Grafana, LSP and the VS Code extension are cut.
+**An evidence-grounded, multi-agent repository repair system with sandboxed execution and verified patch generation.**
+
+RepoPilot analyzes Python repositories, retrieves relevant source
+evidence, generates repair patches, executes tests inside Docker,
+and iteratively improves failed candidates through reflection.
+
+A React dashboard provides live agent execution monitoring,
+repair history, patch inspection, system status, and benchmark results.
+
+## Evaluation
+
+| Metric | Result |
+|---|---:|
+| Automated software tests | 249 passed |
+| Synthetic repair benchmark | 5/5 resolved |
+| Synthetic regressions | 0/5 |
+| Average synthetic repair time | 16.99 seconds |
+| Independent SWE-bench Lite subset | 1/8 resolved |
+| Independent candidate generation | 5/8 |
+| Feedback-assisted Flask experiment | Resolved |
+
+The SWE-bench result measures a selected eight-task subset,
+not the complete SWE-bench Lite dataset.
+
+The Flask feedback-assisted experiment is reported separately
+because official evaluation feedback informed the retry.
+
+See the [evaluation report](eval/reports/benchmark_summary.md)
+for methodology, results, and limitations.
 
 ## Architecture
 
-See the architecture diagram on the project page above. In short: a React app calls the API (REST plus a live SSE stream). The API starts the orchestrator, which drives specialist agents. Agents get evidence from the index and retrieval layer and act only through the tool layer. Every LLM call goes through the router and budget. An evaluation harness measures the whole system, and Docker, CI with an eval gate, a free-tier live demo and OTel tracing ship and watch it.
+```mermaid
+flowchart TD
+    A[React dashboard / CLI] --> B[FastAPI / Runtime]
+    B --> C[Planner]
+    C --> D[Retriever]
+    D --> E[Navigator]
+    E --> F[Coder]
+    F --> G[Docker Tester]
+    G -->|Tests fail| H[Reflector]
+    H --> F
+    G -->|Tests pass| I[Verifier]
+    I -->|Approved| J[Verified patch]
+    I -->|Rejected| K[Repair rejected]
 
-## Results
-
-Fill this table only with numbers from `eval/reports/`. Every row comes from 3 runs on a fixed SWE-bench Lite subset.
-
-| Config | Resolve rate | Regression rate | Cost per resolved task |
-| --- | --- | --- | --- |
-| Single call | [Z]% | [ ] | [ ] |
-| Plain RAG | [Y]% | [ ] | [ ] |
-| RepoPilot (full) | [X]% | [ ] | [ ] |
-| no_graph | [ ]% | [ ] | [ ] |
-| no_coverage_map | [ ]% | [ ] | [ ] |
-| no_verifier | [ ]% | [ ] | [ ] |
-| no_router | [ ]% | [ ] | [ ] |
-
-Also reported: recall@k with and without the call graph, false approvals with and without the verifier, and prompt-injection attacks blocked versus not blocked.
-
-## Folder structure
-
+    L[AST index and symbol graph] --> D
+    L --> E
+    M[Hybrid retrieval] --> D
 ```
-repopilot/
-├── README.md                      # claim, results table, demo gif, architecture, limitations
-├── Makefile                       # make test, make eval, make demo
-├── eval/                          # the proof: built first, shown first
-│   ├── datasets/                  # task_ids.txt (fixed SWE-bench Lite subset), custom_questions, injection_attacks (.jsonl)
-│   ├── baselines/                 # single_call.py, plain_rag.py
-│   ├── ablations/                 # no_graph, no_coverage_map, no_verifier, no_router, no_memory
-│   ├── cache/                     # cached model outputs so anyone can re-check the table
-│   ├── metrics.py                 # resolve rate, regression rate, recall@k, false approvals, cost per resolved task
-│   ├── run_eval.py                # 3 repeats per config, reports mean and spread
-│   └── reports/                   # results.md, ablation_table.md, failure_cases.csv
-├── pyproject.toml
-├── docker-compose.yml             # api, web, postgres, redis, qdrant
-├── .env.example
-├── .github/workflows/             # ci.yml (lint, tests, eval gate), eval.yml (full eval, manual)
+
+The runtime coordinates seven specialist agents:
+
+- Planner: decomposes the issue into repair tasks.
+- Retriever: retrieves relevant source evidence.
+- Navigator: analyzes dependencies and impacted tests.
+- Coder: generates evidence-grounded source edits.
+- Tester: evaluates candidates in an isolated workspace.
+- Reflector: analyzes unsuccessful repair attempts.
+- Verifier: validates patch correctness and test reports.
+
+The orchestration layer enforces execution budgets and bounded
+reflection loops.
+
+## Core engineering features
+
+- Tree-sitter source parsing and AST context expansion
+- Symbol and dependency graphs
+- BM25 and vector retrieval with reciprocal rank fusion
+- Production-first evidence ranking
+- Structured LLM output validation
+- Adaptive model routing
+- Python syntax and unreachable-code checks
+- Cross-platform patch generation
+- Docker-based test execution with network isolation
+- Full-suite verification
+- SQLite-backed repair history
+- Server-Sent Events for live agent monitoring
+- Interactive agent workflow visualization
+- Monaco-based patch inspection
+- Light, dark, and system themes
+
+## Technology stack
+
+| Layer | Technologies |
+|---|---|
+| Frontend | React, TypeScript, Vite, Tailwind CSS |
+| Visualization | React Flow, Recharts, Monaco Editor |
+| API | FastAPI, SQLAlchemy, SQLite |
+| Orchestration | LangGraph |
+| LLM | Groq, GPT-OSS models |
+| Retrieval | BM25, vector search, AST graphs |
+| Execution | Docker |
+| Evaluation | Pytest, SWE-bench Lite |
+
+## Local setup
+
+Requirements:
+
+- Python 3.14 (validated development environment)
+- Node.js 24
+- Git
+- Docker with Linux container support
+- Groq API key for live repairs
+
+### Backend
+
+```powershell
+git clone https://github.com/yogeshsikhwal77/RepoPilot.git
+cd RepoPilot
+
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+
+python -m pip install -e ".[dev,eval]"
+```
+
+Create `.env` from `.env.example` and configure:
+
+```env
+LLM_PROVIDER=groq
+REPOPILOT_PROFILE=groq_free
+GROQ_API_KEY=your_key_here
+```
+
+Do not commit your actual API key.
+
+### Docker sandbox
+
+```powershell
+docker build -t repopilot-runner:latest -f docker/Dockerfile.runner .
+python scripts/test_docker_sandbox.py
+```
+
+### Demo repository
+
+```powershell
+python scripts/create_demo_repo.py
+```
+
+### Frontend
+
+```powershell
+cd frontend
+npm ci
+npm run build
+cd ..
+```
+
+### Start RepoPilot
+
+```powershell
+python -m uvicorn repopilot.api.main:app --host 127.0.0.1 --port 8000
+```
+
+Open:
+
+- Dashboard: http://127.0.0.1:8000
+- API documentation: http://127.0.0.1:8000/docs
+
+The backend serves the built frontend directly.
+A separate Vite server is not required.
+
+## Example repair
+
+Select `demo_repo` in the dashboard and submit:
+
+> Customers are being charged more when a discount is applied.
+> Fix the pricing calculation while preserving input validation.
+> Do not modify tests.
+
+RepoPilot generates and evaluates a candidate patch.
+The original repository remains unchanged.
+
+### CLI
+
+```powershell
+repopilot fix --repo ./demo_repo --issue "Fix the incorrect discount calculation. Preserve validation and tests." --output ./artifacts/discount_fix.patch
+```
+
+## Project structure
+
+```text
+RepoPilot/
 ├── configs/
-│   ├── agents.yaml                # models, step limits per agent
-│   ├── budget.yaml                # token, dollar, tool-call and loop caps
-│   ├── routing.yaml               # cheap model first, escalation rules
-│   ├── mcp_servers.yaml           # servers and tool scopes
-│   └── retrieval.yaml             # chunking, top-k, hop limit, fusion weights
+├── docker/
+├── eval/
+│   └── reports/
+├── frontend/
+├── scripts/
 ├── src/repopilot/
-│   ├── indexing/                  # the algorithms live here
-│   │   ├── parser.py              # tree-sitter AST for each file
-│   │   ├── symbol_graph.py        # functions, classes, calls and imports as a directed graph
-│   │   ├── coverage_map.py        # symbol to covering tests
-│   │   ├── bm25.py                # own implementation, checked against a library
-│   │   └── embedder.py
-│   ├── retrieval/
-│   │   ├── hybrid.py              # BM25 + vectors with rank fusion
-│   │   ├── graph_expand.py        # BFS over the call graph with a hop limit
-│   │   ├── reranker.py
-│   │   └── impact.py              # reverse traversal: changed symbols to affected tests
-│   ├── orchestrator/              # planner, graph (LangGraph), scheduler, state, budget
-│   ├── agents/                    # base, retriever, navigator, coder, tester, reflector, verifier
-│   ├── sandbox/
-│   │   ├── runner.py              # Docker runner, no network
-│   │   ├── limits.py              # CPU, memory, process and time limits
-│   │   └── test_detect.py
-│   ├── verification/              # citation, executable_claims, entailment, diff_checker
-│   ├── security/                  # permissions, injection_guard, quarantine
+│   ├── agents/
+│   ├── api/
+│   ├── indexing/
 │   ├── llm/
-│   │   ├── client.py
-│   │   ├── router.py              # cheap model first, escalate on failure or low confidence
-│   │   └── prompts/               # planner, coder, reflector, verifier (.md)
 │   ├── mcp/
-│   │   ├── client.py
-│   │   └── servers/               # github, fs, sandbox
-│   ├── memory/                    # short_term (core); long_term, staleness (stretch)
-│   ├── api/                       # main.py, routes.py, schemas.py, sse.py
-│   └── observability/             # tracing.py, cost.py
-├── web/                           # React frontend (Vite + TypeScript)
-│   ├── package.json, vite.config.ts, Dockerfile, nginx.conf
-│   └── src/
-│       ├── api/                   # client.ts, sse.ts, types.ts (generated from schemas.py)
-│       ├── pages/                 # Home, RunDetail, Repos, Eval
-│       ├── components/            # ChatPanel, TaskGraphView, DiffViewer, TestReport, CitationList, CostMeter, ApprovalPrompt
-│       ├── hooks/                 # useRunStream
-│       └── store/                 # Zustand run state
-├── deploy/
-│   ├── docker/                    # api.Dockerfile, worker.Dockerfile
-│   ├── demo/                      # free-tier host config for the live demo
-│   └── tracing/                   # otel-collector.yaml
-├── cli/repopilot.py
+│   ├── orchestrator/
+│   ├── retrieval/
+│   ├── sandbox/
+│   └── verification/
 ├── tests/
-│   ├── unit/                      # includes bm25 vs library, graph traversal, sandbox no-network test
-│   ├── integration/
-│   ├── e2e/                       # Playwright
-│   └── fixtures/sample_repo/
-├── scripts/                       # index_repo.py, build_coverage.py, seed_memory.py
-└── docs/                          # architecture.md, evaluation.md, design_decisions.md, failure_analysis.md, limitations.md, writeup.md, demo.gif
+├── docs/
+├── pyproject.toml
+└── README.md
 ```
 
-## Details
+## Testing
 
-### 1. How it works
+```powershell
+python -m pytest tests -q
+python scripts/test_docker_sandbox.py
+```
 
-One task runs through these states. Every LLM call goes through the router and budget.
+## Limitations
 
-1. **Plan:** the Planner splits the task into a graph of dependent sub-questions.
-2. **Retrieve:** Retriever (hybrid search) and Navigator (call graph, coverage map) run in parallel and produce evidence plus the impact set: changed code and the tests that cover it.
-3. **Draft:** Coder writes the smallest diff from retrieved evidence only.
-4. **Test:** Tester runs impacted tests first, then the full suite, in a no-network sandbox with CPU, memory and time limits.
-5. **Reflect:** on failure, Reflector writes a short note and the flow returns to Draft, up to the loop cap in `budget.yaml`.
-6. **Verify:** executable checks first (AST, graph query, sandbox run), LLM judge only as fallback. Unsupported claims are removed.
-7. **Respond:** diff, test report, claims cited to `repo@commit:lines`, and run cost, streamed live to the web app. (Remembering verified findings is the stretch goal.)
+- Primarily focused on Python repositories.
+- Independent real-world evaluation covers a small task subset.
+- Post-baseline agent improvements require further evaluation.
+- Live repair depends on model availability and provider limits.
+- Docker environments must contain the dependencies required
+  by the target repository.
+- Source evidence is sent to the configured LLM provider.
+- Verification against existing tests does not guarantee that
+  every possible defect has been eliminated.
+- The dashboard is intended for local single-user operation,
+  not unauthenticated public deployment.
 
-Design rules:
+## Contributors
 
-- **Evidence first.** Every feature has an ablation and a metric. If it does not move a number, it gets cut.
-- **Typed hand-offs.** Agents exchange only `Evidence`, `TaskNode`, `Claim`, `Patch`, `TestReport`, `Verdict` and `Answer`, defined in `orchestrator/state.py`, so each agent is testable alone.
-- **Untrusted text.** Repo files, issues and PR comments are quoted as data. A tool call built from untrusted text is blocked unless the Planner approved it.
-- **Least privilege.** Write tools stay off until the Verifier stage. It opens a draft PR and never merges.
-- **Measured cost control.** Cheap model first, escalate on failure or low confidence. The budget caps tokens, dollars, tool calls and loops, and returns a partial answer instead of looping.
-- **One contract.** `web/src/api/types.ts` is generated from `schemas.py`.
+Developed collaboratively by the RepoPilot project team.
 
-### 2. Folder details
-
-| Folder | Purpose | Key files |
-| --- | --- | --- |
-| `eval/` | Fixed task subset, baselines, ablations and metrics; cached outputs so the table can be re-checked | `run_eval.py`, `metrics.py` |
-| `indexing/` | Turns a repo into an AST, a symbol graph and a test coverage map | `parser`, `symbol_graph`, `coverage_map`, `bm25` |
-| `retrieval/` | Finds evidence, not just similar text: fusion search, graph BFS, reverse impact traversal | `hybrid`, `graph_expand`, `impact` |
-| `orchestrator/`, `agents/` | LangGraph state machine and narrow specialists with fixed tool access | `planner`, `graph`, `coder`, `verifier` |
-| `sandbox/` | No-network Docker runner with resource limits; detects the test framework | `runner`, `limits`, `test_detect` |
-| `verification/` | Decides which claims and patches may leave the system | `executable_claims`, `diff_checker` |
-| `security/` | Permissions, prompt-injection guard, quarantine of untrusted input | `injection_guard`, `permissions` |
-| `llm/`, `configs/` | Cost-aware router, prompt files, all tunable settings | `router`, `budget.yaml` |
-| `mcp/` | One client and three tool servers (GitHub, files, sandbox) | `client.py`, `servers/*` |
-| `api/`, `web/` | REST plus SSE backend and the React app | `sse.py`, `useRunStream` |
-| `deploy/`, `.github/` | Docker images, free-tier demo config, tracing, CI with an eval gate | `ci.yml`, `demo/` |
-
-### 3. Frontend (React)
-
-Vite + TypeScript. REST for actions, Server-Sent Events for live progress, so there is no polling. Four screens only.
-
-| Screen | What the user does | Main components |
-| --- | --- | --- |
-| Home | Enter a bug, issue link or feature request and start a run | `ChatPanel` |
-| Run detail | Watch the plan, agents and tests live; approve or reject the draft PR | `TaskGraphView`, `DiffViewer`, `TestReport`, `CitationList`, `CostMeter`, `ApprovalPrompt` |
-| Repos | Connect a repo and watch indexing progress | repo list, progress bar |
-| Eval | See resolve rate, regression rate, cost and the ablation table | charts from `eval/reports/` |
-
-- **Human approval.** Opening a draft PR needs a click on `ApprovalPrompt`, which keeps "never merges on its own" visible.
-- **Citations you can click.** Every citation links to `repo@commit:lines` in `DiffViewer`.
-- **Cut:** the Memory and Settings pages and the OAuth login. The demo uses a single token from the environment.
-
-### 4. Deployment
-
-| Piece | How it works |
-| --- | --- |
-| Local | `docker compose up` starts api, web, postgres, redis and qdrant. |
-| Images | `api`, `worker` (agent loop and sandbox) and `web` (React build behind nginx). |
-| CI | `ci.yml` runs lint, unit, integration and Playwright tests plus a small eval gate that fails if resolve rate drops. `eval.yml` runs the full eval by hand. |
-| Live demo | One free-tier host from `deploy/demo/`, with a hard budget cap so the demo cannot overspend. |
-| Sandbox safety | No network, CPU, memory, process and time limits, covered by a no-network unit test. |
-| Secrets | Injected through environment variables, never baked into images. |
-| Tracing | OpenTelemetry traces and a per-run cost log. |
-
-## Work split for two people
-
-Both people write core algorithms, an agent, tests and evaluation code. Every producer and its consumer sit with different people, so contracts get tested from week 1, and each person owns the tests for their own files.
-
-**Shared in the first 2 days:** repo, `pyproject.toml`, `docker-compose.yml`, `Makefile`, folder skeleton, data contracts in `orchestrator/state.py`, the sample repo in `tests/fixtures/`, and the fixed task list in `eval/datasets/task_ids.txt`.
-
-### Who owns what
-
-| Area | Vibhav-j | Yogesh |
-| --- | --- | --- |
-| `indexing/` | `parser`, `symbol_graph` | `bm25` (plus test against a library), `embedder`, `coverage_map` |
-| `retrieval/` | `hybrid`, `graph_expand` | `reranker`, `impact` |
-| `agents/` | `base`, Retriever, Coder, Reflector | Navigator, Tester, Verifier |
-| `orchestrator/` | `planner`, `budget` | `graph`, `scheduler` |
-| `sandbox/` | `runner`, `limits` | `test_detect`, no-network test |
-| `verification/`, `security/` | `citation`, `diff_checker`, `permissions`, `quarantine` | `executable_claims`, `entailment`, `injection_guard` |
-| `llm/`, `mcp/` | llm `client`, planner and coder prompts, mcp `client`, github server | `router`, reflector and verifier prompts, fs and sandbox servers |
-| `api/`, `observability/`, `cli/` | `routes`, `schemas`, `tracing` | `sse.py`, `cost`, `cli/` |
-| `web/` | App shell, `useRunStream`, Home and Run detail, `ChatPanel`, `TaskGraphView` | `DiffViewer`, `TestReport`, `CitationList`, `CostMeter`, `ApprovalPrompt`, Repos and Eval pages |
-| `eval/` | `datasets`, baselines, `no_graph` and `no_router` ablations, recall@k, resolve rate, cost per resolved task | `run_eval.py`, `cache`, `no_verifier` and `no_coverage_map` ablations, regression rate, false approvals, attack success |
-| Deploy and CI | Dockerfiles, `ci.yml`, `demo/` | `eval.yml`, `otel-collector.yaml`, Playwright tests |
-
-### Week by week
-
-Evaluation starts in week 1, so every later feature is measured the week it lands. Stretch memory only starts if week 6 finishes early.
-
-| Week | Focus | Vibhav-j | Yogesh |
-| --- | --- | --- | --- |
-| 1 | Index and eval skeleton | `parser`, `symbol_graph`, task list, `single_call` baseline | `bm25`, `embedder`, `coverage_map`, `metrics.py`, `run_eval.py` |
-| 2 | Tools and sandbox | mcp `client`, github server, llm `client`, `runner`, `limits` | fs and sandbox servers, `test_detect`, `router`, no-network test |
-| 3 | Retrieve | `hybrid`, `graph_expand`, Retriever, `plain_rag` baseline | `reranker`, `impact`, Navigator; first recall@k table |
-| 4 | Plan and act | `planner`, `budget`, Coder, Reflector | `graph`, `scheduler`, Tester; first end-to-end run on the sample repo |
-| 5 | Verify and protect | `citation`, `diff_checker`, `permissions`, `quarantine`, `no_graph`, `no_router` | `executable_claims`, `entailment`, Verifier, `injection_guard`, `no_verifier`, `no_coverage_map`, attack suite |
-| 6 | Interface, ship and write-up | React shell, Home and Run detail, `routes`, Dockerfiles, `ci.yml`, `demo/`, README results table | Diff, test and approval components, Repos and Eval pages, `sse.py`, `eval.yml`, failure analysis, limitations, demo gif |
-
-Rules: every file is reviewed by the other person; contracts in `state.py` and `types.ts` are agreed before coding; one end-to-end task runs every Friday; the full eval runs 3 times per config before any number goes into the README.
-
-## Cut and stretch
-
-Cut: Kubernetes and Helm, Terraform, Grafana dashboards, LSP server, VS Code extension, issues server, OAuth login, Memory and Settings pages. Stretch: long-term memory with staleness checks, only after the `no_memory` ablation can show it helps. Whatever is cut or unfinished goes into `docs/limitations.md` instead of being implied.
+See the [initial development roadmap](docs/initial-roadmap.md)
+for the original project design and responsibilities.

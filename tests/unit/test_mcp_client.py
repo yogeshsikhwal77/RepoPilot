@@ -91,3 +91,19 @@ def test_mcp_client_unknown_tool():
     client = MCPClient()
     with pytest.raises(KeyError, match="not found"):
         client.call_tool("nonexistent_tool", {})
+
+@pytest.mark.asyncio
+async def test_invalid_mcp_arguments_report_tool_error():
+    client = MCPClient()
+    client.register_server("github", create_github_mcp_server())
+
+    await client.alist_tools()
+
+    result = await client.acall_tool(
+        "get_issue",
+        {},
+        allow_write=False,
+    )
+
+    assert result.is_error
+    assert result.raw_text

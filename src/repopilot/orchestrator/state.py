@@ -74,6 +74,7 @@ class TestReport(BaseModel):
     failed_tests: list[str] = Field(default_factory=list)
     impacted_tests: list[str] = Field(default_factory=list)
     ran_full_suite: bool = False
+    network_isolated: bool = False
     error_logs: str = ""
 
 
@@ -88,6 +89,7 @@ class Answer(BaseModel):
     diffs: list[Patch]
     test_report: TestReport
     verified_claims: list[Claim]
+    verification_verdict: Optional[Verdict] = None
     cost_usd: float = 0.0
     tokens: int = 0
 

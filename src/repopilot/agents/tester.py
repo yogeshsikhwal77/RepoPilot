@@ -10,6 +10,7 @@ import tempfile
 import time
 from pathlib import Path
 from typing import Any, Callable, Optional, Sequence
+import sys
 
 from repopilot.agents.base import BaseAgent
 from repopilot.orchestrator.state import AgentState, Patch, TestReport
@@ -23,7 +24,7 @@ class PatchApplyError(RuntimeError):
 
 class TesterAgent(BaseAgent):
     """Executes impacted tests first, then the full suite inside the sandbox."""
-    
+
     __test__ = False  # Prevents pytest from treating this agent as a test suite
 
     def __init__(
@@ -41,7 +42,7 @@ class TesterAgent(BaseAgent):
             super().__init__()
             self.name = "tester"
             self.allowed_tools = ["fs.read_file", "sandbox.run_tests"]
-            
+
         self.repo_path = Path(repo_path).resolve()
         self.limits = limits or SandboxLimits()
         self.sandbox_runner = sandbox_runner
@@ -78,7 +79,7 @@ class TesterAgent(BaseAgent):
                 self.repo_path,
                 work_repo,
                 ignore=shutil.ignore_patterns(
-                    ".git", "__pycache__", ".pytest_cache", ".venv", "venv", "node_modules"
+                    ".git", "__pycache__", ".pytest_cache", ".venv", "venv", "node_modules",".repos"
                 ),
             )
 
@@ -94,15 +95,18 @@ class TesterAgent(BaseAgent):
                         impacted_tests=unique_impacted,
                         ran_full_suite=False,
                         error_logs=str(exc),
+                        network_isolated=False,  # no test command ran
                     ),
                     tool_calls,
                 )
 
             base_cmd = self._detect_base_test_cmd(work_repo)
+            isolated = True
 
             if unique_impacted:
                 impact_cmd = [*base_cmd, *unique_impacted]
                 impact_res = self._execute_command(impact_cmd, work_repo)
+                isolated = impact_res.network_disabled
                 tool_calls += 1
                 impact_total, impact_failed = self._parse_pytest_output(
                     impact_res.stdout + "\n" + impact_res.stderr
@@ -119,6 +123,7 @@ class TesterAgent(BaseAgent):
                             impacted_tests=unique_impacted,
                             ran_full_suite=False,
                             error_logs=self._format_logs(impact_res),
+                            network_isolated=isolated,
                         ),
                         tool_calls,
                     )
@@ -128,7 +133,7 @@ class TesterAgent(BaseAgent):
             full_total, full_failed = self._parse_pytest_output(
                 full_res.stdout + "\n" + full_res.stderr
             )
-            passed = (full_res.exit_code == 0) and (not full_res.timed_out)
+            passed = full_res.success
 
             if not passed and not full_failed:
                 full_failed = ["<test_suite_error>"]
@@ -141,27 +146,55 @@ class TesterAgent(BaseAgent):
                     impacted_tests=unique_impacted,
                     ran_full_suite=True,
                     error_logs="" if passed else self._format_logs(full_res),
+                    network_isolated=isolated and full_res.network_disabled,
                 ),
                 tool_calls,
             )
 
     def _detect_base_test_cmd(self, work_repo: Path) -> list[str]:
+        if self.sandbox_runner is None and self.use_local_fallback:
+            return [sys.executable, "-m", "pytest", "-q"]
+
         return ["pytest", "-q"]
 
-    def _execute_command(self, cmd: Sequence[str], work_repo: Path) -> ExecutionResult:
+    def _execute_command(
+        self,
+        cmd: Sequence[str],
+        work_repo: Path,
+    ) -> ExecutionResult:
+
         if self._exec_fn is not None:
             return self._exec_fn(cmd, work_repo)
 
         if self.sandbox_runner is not None:
             try:
-                return self.sandbox_runner.run(list(cmd), workdir=work_repo)
+                return self.sandbox_runner.run(
+                    list(cmd),
+                    workdir=work_repo,
+                    read_only_root=True,
+                )
             except Exception as exc:
                 if not self.use_local_fallback:
-                    raise
-                _ = exc
+                    return ExecutionResult(
+                        exit_code=1,
+                        stdout="",
+                        stderr=f"Sandbox unavailable: {exc}",
+                        duration_seconds=0,
+                        network_disabled=False,
+                    )
+
+        if not self.use_local_fallback:
+            return ExecutionResult(
+                exit_code=1,
+                stdout="",
+                stderr="No isolated sandbox available.",
+                duration_seconds=0,
+                network_disabled=False,
+            )
 
         start_time = time.perf_counter()
         timeout = getattr(self.limits, "timeout_seconds", 30)
+
         try:
             proc = subprocess.run(
                 list(cmd),
@@ -171,25 +204,33 @@ class TesterAgent(BaseAgent):
                 timeout=timeout,
                 check=False,
             )
+
             return ExecutionResult(
                 exit_code=proc.returncode,
                 stdout=proc.stdout,
                 stderr=proc.stderr,
                 timed_out=False,
-                duration_seconds=round(time.perf_counter() - start_time, 3),
+                duration_seconds=round(
+                    time.perf_counter() - start_time, 3
+                ),
+                network_disabled=False,
             )
+
         except subprocess.TimeoutExpired as exc:
             return ExecutionResult(
                 exit_code=124,
-                stdout=exc.stdout or "",
-                stderr=(exc.stderr or "") + "\nTimed out.",
+                stdout=str(exc.stdout or ""),
+                stderr=str(exc.stderr or "") + "\nTimed out.",
                 timed_out=True,
-                duration_seconds=round(time.perf_counter() - start_time, 3),
+                duration_seconds=round(
+                    time.perf_counter() - start_time, 3
+                ),
+                network_disabled=False,
             )
 
     def _apply_patch(self, work_repo: Path, patch: Patch) -> None:
         target = (work_repo / patch.filepath).resolve()
-        if not str(target).startswith(str(work_repo.resolve())):
+        if not target.is_relative_to(work_repo.resolve()):
             raise PatchApplyError(f"Unsafe patch filepath outside repo: {patch.filepath}")
 
         diff_text = patch.diff.strip()
@@ -200,17 +241,32 @@ class TesterAgent(BaseAgent):
             self._apply_unified_diff(work_repo, target, patch)
             return
 
+        if not self.use_local_fallback:
+            raise PatchApplyError("Expected a unified diff.")
+
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(patch.diff, encoding="utf-8")
 
     def _apply_unified_diff(self, work_repo: Path, target: Path, patch: Patch) -> None:
-        with tempfile.NamedTemporaryFile("w", suffix=".patch", delete=False, encoding="utf-8") as tmp:
+        with tempfile.NamedTemporaryFile(
+            "w",
+            suffix=".patch",
+            delete=False,
+            encoding="utf-8",
+            newline="",
+        ) as tmp:
             tmp.write(patch.diff if patch.diff.endswith("\n") else patch.diff + "\n")
             patch_path = Path(tmp.name)
 
         try:
             git_proc = subprocess.run(
-                ["git", "apply", "--unsafe-paths", str(patch_path)],
+                [
+                    "git",
+                    "-c",
+                    "core.autocrlf=false",
+                    "apply",
+                    str(patch_path),
+                ],
                 cwd=str(work_repo),
                 capture_output=True,
                 text=True,
@@ -218,6 +274,11 @@ class TesterAgent(BaseAgent):
             )
             if git_proc.returncode == 0:
                 return
+
+            if not self.use_local_fallback:
+                raise PatchApplyError(
+                    git_proc.stderr or "git apply failed."
+                )
 
             self._apply_hunks_python(target, patch.diff)
         finally:

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import ast
 import hashlib
+import os
 import logging
 import subprocess
 from pathlib import Path
@@ -21,7 +22,17 @@ from repopilot.orchestrator.state import Chunk
 
 logger = logging.getLogger(__name__)
 
-IGNORED_DIRS = {".git", ".venv", "venv", "__pycache__", "node_modules", "build", "dist"}
+IGNORED_DIRS = {
+    ".git",
+    ".venv",
+    "venv",
+    "__pycache__",
+    "node_modules",
+    "build",
+    "dist",
+    ".repos",
+    ".pytest_cache",
+}
 
 SymbolKind = Literal["class", "function", "method"]
 DefNode = Union[ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef]
@@ -426,10 +437,23 @@ def parse_repo(
         except Exception:
             commit = "WORKTREE"
 
+    paths: list[Path] = []
+
+    for dirpath, dirnames, filenames in os.walk(root_path):
+        dirnames[:] = [
+            d for d in dirnames
+            if d not in IGNORED_DIRS
+        ]
+
+        paths.extend(
+            Path(dirpath) / filename
+            for filename in filenames
+            if filename.endswith(".py")
+        )
+
     parsed_files: list[ParsedFile] = []
-    for path in sorted(root_path.rglob("*.py")):
-        if IGNORED_DIRS & set(path.relative_to(root_path).parts):
-            continue
+
+    for path in sorted(paths):
         try:
             parsed_files.append(
                 parse_file(

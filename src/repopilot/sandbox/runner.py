@@ -30,7 +30,7 @@ class ExecutionResult:
     duration_seconds: float
     timed_out: bool = False
     oom_killed: bool = False
-    network_disabled: bool = True
+    network_disabled: bool = False
 
     @property
     def success(self) -> bool:
@@ -103,7 +103,7 @@ class DockerSandboxRunner:
         cmd.extend(["-w", container_workdir])
 
         # Security hardening
-        cmd.extend(["--security-opt", "no-new-privileges:true"])
+        cmd.extend(["--security-opt", "no-new-privileges:true","--cap-drop=ALL",])
         if read_only_root:
             cmd.extend(["--read-only", "--tmpfs", "/tmp:rw,noexec,nosuid,size=512m"])
 
@@ -255,7 +255,7 @@ class DockerSandboxRunner:
                 duration_seconds=round(duration, 3),
                 timed_out=False,
                 oom_killed=False,
-                network_disabled=True,
+                network_disabled=False,
             )
         except subprocess.TimeoutExpired as exc:
             duration = time.perf_counter() - start_time
@@ -268,5 +268,5 @@ class DockerSandboxRunner:
                 duration_seconds=round(duration, 3),
                 timed_out=True,
                 oom_killed=False,
-                network_disabled=True,
+                network_disabled=False,
             )
