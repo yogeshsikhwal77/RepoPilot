@@ -87,10 +87,7 @@ class CoderAgent(BaseAgent):
 
                 target.relative_to(self.root)
 
-                if path not in files:
-                    files[path] = target.read_text(
-                        encoding="utf-8"
-                    )
+                files[path] = target.read_bytes().decode("utf-8")
 
             except (OSError, ValueError):
                 continue
@@ -229,10 +226,12 @@ class CoderAgent(BaseAgent):
                     edit.start_line - 1:edit.end_line
                 ] = edit.replacement_lines
 
-            changed = "\n".join(updated)
+
+            eol = "\r\n" if "\r\n" in original else "\n"
+            changed = eol.join(updated)
 
             if original.endswith("\n") and updated:
-                changed += "\n"
+                changed += eol
 
             diff = "".join(
                 line

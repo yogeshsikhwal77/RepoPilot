@@ -248,13 +248,25 @@ class TesterAgent(BaseAgent):
         target.write_text(patch.diff, encoding="utf-8")
 
     def _apply_unified_diff(self, work_repo: Path, target: Path, patch: Patch) -> None:
-        with tempfile.NamedTemporaryFile("w", suffix=".patch", delete=False, encoding="utf-8") as tmp:
+        with tempfile.NamedTemporaryFile(
+            "w",
+            suffix=".patch",
+            delete=False,
+            encoding="utf-8",
+            newline="",
+        ) as tmp:
             tmp.write(patch.diff if patch.diff.endswith("\n") else patch.diff + "\n")
             patch_path = Path(tmp.name)
 
         try:
             git_proc = subprocess.run(
-                ["git", "apply", str(patch_path)],
+                [
+                    "git",
+                    "-c",
+                    "core.autocrlf=false",
+                    "apply",
+                    str(patch_path),
+                ],
                 cwd=str(work_repo),
                 capture_output=True,
                 text=True,

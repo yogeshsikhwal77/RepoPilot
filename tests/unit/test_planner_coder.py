@@ -135,8 +135,9 @@ def test_planner_rejects_bad_dependencies(dependency):
 def test_coder_generates_applicable_patch_without_writing(
     tmp_path,
 ):
-
     file, evidence, payload = example(tmp_path)
+
+    original = file.read_bytes()
 
     state = AgentState(
         task_input="Fix add",
@@ -152,19 +153,30 @@ def test_coder_generates_applicable_patch_without_writing(
 
     assert patch.base_commit == "abc123"
 
-    assert "return a - b" in file.read_text()
+    assert file.read_bytes() == original
 
     applied = subprocess.run(
-        ["git", "apply", "--check", "-"],
+        [
+            "git",
+            "-c",
+            "core.autocrlf=false",
+            "apply",
+            "--check",
+            "-",
+        ],
         cwd=tmp_path,
-        input=patch.diff,
-        text=True,
+        input=patch.diff.encode("utf-8"),
         capture_output=True,
+        check=False,
     )
 
-    assert applied.returncode == 0, applied.stderr
+    assert applied.returncode == 0, applied.stderr.decode(
+        "utf-8",
+        errors="replace",
+    )
 
     assert result["tokens_used"] > 0
+    assert file.read_bytes() == original
 
 
 def test_coder_rejects_out_of_range_edit(tmp_path):

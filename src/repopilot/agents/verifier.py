@@ -192,7 +192,15 @@ class VerifierAgent(BaseAgent):
                 diff = patch.diff.encode("utf-8")
 
                 stats = subprocess.run(
-                    ["git", "apply", "--numstat", "-z", "-"],
+                    [
+                        "git",
+                        "-c",
+                        "core.autocrlf=false",
+                        "apply",
+                        "--numstat",
+                        "-z",
+                        "-",
+                    ],
                     cwd=root,
                     input=diff,
                     capture_output=True,
@@ -223,7 +231,13 @@ class VerifierAgent(BaseAgent):
                 target.write_bytes(source.read_bytes())
 
                 subprocess.run(
-                    ["git", "apply", "-"],
+                    [
+                        "git",
+                        "-c",
+                        "core.autocrlf=false",
+                        "apply",
+                        "-",
+                    ],
                     cwd=root,
                     input=diff,
                     capture_output=True,
