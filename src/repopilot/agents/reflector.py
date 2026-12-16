@@ -81,15 +81,20 @@ class ReflectorAgent(BaseAgent):
             "issue": state.task_input,
             "test_report": {
                 **report.model_dump(),
-                "error_logs": report.error_logs[-8000:],
+                "error_logs": report.error_logs[-3000:],
             },
             "patches": [
                 patch.model_dump()
                 for patch in state.draft_patches
             ],
             "evidence": [
-                ev.model_dump()
-                for ev in state.collected_evidence[:20]
+                {
+                    "path": ev.citation.path,
+                    "start_line": ev.citation.start_line,
+                    "end_line": ev.citation.end_line,
+                    "content": ev.content[:600],
+                }
+                for ev in state.collected_evidence[:5]
             ],
             "previous_feedback": state.reflection_notes,
         }
@@ -100,6 +105,7 @@ class ReflectorAgent(BaseAgent):
             system_prompt=self.prompt,
             require_json=True,
             validator=self.valid_feedback,
+            max_tokens=1024,
             loop_index=state.loop_count,
             temperature=self.config.temperature,
         )

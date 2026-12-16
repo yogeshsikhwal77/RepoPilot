@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import difflib
 import json
-
+import re
 from pathlib import Path, PurePosixPath
 from textwrap import dedent
 
@@ -256,6 +256,151 @@ class CoderAgent(BaseAgent):
 
         return patches
 
+    @staticmethod
+    def _select_context(
+        context: list[dict],
+        issue: str,
+        max_chars: int = 11000,
+        max_chunks: int = 10,
+    ) -> list[dict]:
+        """Select relevant evidence within a limited prompt budget."""
+
+        stopwords = {
+            "the", "and", "for", "this", "that",
+            "with", "from", "should", "when", "are",
+            "was", "has", "have", "into", "only",
+            "not", "fix", "file", "code", "using",
+            "tests", "source", "changes", "issue",
+        }
+
+        def keywords(text):
+            return {
+                word.rstrip("s")
+                for word in re.findall(
+                    r"[a-zA-Z]{3,}",
+                    text.lower(),
+                )
+                if word not in stopwords
+            }
+
+        issue_words = keywords(issue)
+
+        def score(item):
+            path = item["path"].lower()
+            content = "\n".join(item["lines"])
+
+            path_words = keywords(path)
+            content_words = keywords(content)
+
+            relevance = 0
+
+            relevance += 8 * len(
+                issue_words & path_words
+            )
+
+            relevance += 2 * len(
+                issue_words & content_words
+            )
+
+            first_line = (
+                item["lines"][0].strip()
+                if item["lines"]
+                else ""
+            )
+
+            # Prefer executable function-level evidence.
+            if first_line.startswith(("def ", "async def ")):
+                relevance += 10
+
+            # Constructors commonly contain initialization
+            # and input validation logic.
+            if first_line.startswith("def __init__("):
+                relevance += 12
+
+            # Prefer definitions related to the issue.
+            relevance += 5 * len(
+                issue_words & keywords(first_line)
+            )
+
+            # Prefer existing validation patterns.
+            if any(
+                pattern in content
+                for pattern in (
+                    "raise ValueError",
+                    "raise TypeError",
+                    "raise AssertionError",
+                    "assert ",
+                )
+            ):
+                relevance += 4
+
+            if path.startswith("src/"):
+                relevance += 5
+
+            if (
+                path.startswith("tests/")
+                or "/tests/" in path
+                or path.split("/")[-1].startswith("test_")
+            ):
+                relevance -= 12
+
+            if path.endswith(".py"):
+                relevance += 2
+
+            # Reduce priority of documentation-heavy class headers.
+            if first_line.startswith("class "):
+                relevance -= 5
+
+            return relevance
+
+        ranked = sorted(
+            context,
+            key=score,
+            reverse=True,
+        )
+
+        selected = []
+        used_chars = 0
+        seen = set()
+
+        for item in ranked:
+            if len(selected) >= max_chunks:
+                break
+
+            key = (
+                item["path"],
+                item["start_line"],
+                item["end_line"],
+            )
+
+            if key in seen:
+                continue
+
+            compact = {
+                "chunk_id": item["chunk_id"],
+                "path": item["path"],
+                "start_line": item["start_line"],
+                "end_line": item["end_line"],
+                "lines": item["lines"],
+            }
+
+            size = len(
+                json.dumps(
+                    compact,
+                    ensure_ascii=False,
+                    separators=(",", ":"),
+                )
+            )
+
+            if used_chars + size > max_chars:
+                continue
+
+            selected.append(compact)
+            used_chars += size
+            seen.add(key)
+
+        return selected
+
     def _run(
         self,
         state: AgentState,
@@ -267,38 +412,119 @@ class CoderAgent(BaseAgent):
         if not context:
             return {"draft_patches": []}
 
-        def valid_edits(text: str) -> bool:
+        original_count = len(context)
+        print("\n[Coder] Available evidence:")
 
+        for item in context:
+            print(
+                f"{item['path']} | "
+                f"{item['start_line']}-{item['end_line']} | "
+                f"{len(chr(10).join(item['lines']))} chars"
+            )
+
+        context = self._select_context(
+            context=context,
+            issue=state.task_input,
+            max_chars=11000,
+            max_chunks=10,
+        )
+
+        if not context:
+            raise ValueError(
+                "No evidence fits the Coder context budget."
+            )
+
+        selected_ids = {
+            item["chunk_id"]
+            for item in context
+        }
+
+        evidence = {
+            key: value
+            for key, value in evidence.items()
+            if key in selected_ids
+        }
+
+        def valid_edits(text: str) -> bool:
             try:
-                self._build_patches(
+                patches  = self._build_patches(
                     text,
                     evidence,
                     files,
                 )
-                return True
+                return bool(patches)
 
             except (ValueError, TypeError, IndexError):
                 return False
 
+        payload = {
+            "issue": state.task_input,
+            "tasks": [
+                node.description
+                for node in state.task_graph
+                if node.assigned_agent == "coder"
+            ],
+            "reflection": [
+                note[:500]
+                for note in state.reflection_notes[-2:]
+            ],
+            "evidence": context,
+        }
+
+        prompt = json.dumps(
+            payload,
+            ensure_ascii=False,
+            separators=(",", ":"),
+        )
+
+        print(
+            f"[Coder] Evidence selected: "
+            f"{len(context)}/{original_count}"
+        )
+
+        print(
+            f"[Coder] Prompt characters: "
+            f"{len(prompt)}"
+        )
+
+        print("[Coder] Selected evidence:")
+
+        for item in context:
+            print(
+                f"\n  File: {item['path']}"
+                f"\n  Chunk: {item['chunk_id']}"
+                f"\n  Lines: {item['start_line']}"
+                f"-{item['end_line']}"
+            )
+
+            preview = "\n".join(item["lines"][:6])
+
+            print("  Preview:")
+            print(preview)
+            print("-" * 50)
+
         self.step()
 
         response = self.router.complete(
-            json.dumps({
-                "issue": state.task_input,
-                "tasks": [
-                    node.model_dump()
-                    for node in state.task_graph
-                ],
-                "reflection": state.reflection_notes,
-                "evidence": context,
-            }),
+            prompt,
             task_type=self.name,
             system_prompt=self.prompt,
             require_json=True,
             validator=valid_edits,
             loop_index=state.loop_count,
             temperature=self.config.temperature,
+            max_tokens=3072,
         )
+        print("\n[Coder] Model:", response.model_used)
+        print("[Coder] Tier:", response.tier_used)
+        print("[Coder] Escalated:", response.escalated)
+        print("[Coder] Prompt tokens:", response.prompt_tokens)
+        print("[Coder] Completion tokens:", response.completion_tokens)
+
+        print("\n[Coder] Raw response:")
+        print(response.content)
+        print("-" * 60)
+
 
         usage.add(
             Usage(
@@ -311,10 +537,22 @@ class CoderAgent(BaseAgent):
             )
         )
 
-        return {
-            "draft_patches": self._build_patches(
+        try:
+            patches = self._build_patches(
                 response.content,
                 evidence,
                 files,
             )
+
+        except json.JSONDecodeError as exc:
+            raise RuntimeError(
+                f"Coder returned incomplete or invalid JSON. "
+                f"Model: {response.model_used}, "
+                f"completion tokens: {response.completion_tokens}. "
+                f"Check the output token budget."
+            ) from exc
+
+        return {
+            "draft_patches": patches,
         }
+

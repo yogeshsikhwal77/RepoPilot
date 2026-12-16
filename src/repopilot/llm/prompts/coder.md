@@ -31,3 +31,22 @@ Rules:
 - Do not modify unrelated files.
 - Return {"edits": []} if evidence is insufficient.
 - Do not create files, execute commands or fabricate source.
+
+## Runtime correctness
+
+- Preserve existing exception types, error conventions, and public API contracts.
+- Validate public inputs using explicit runtime checks and appropriate exceptions.
+- Do not introduce assert statements as substitutes for public input validation.
+- Consider existing validation patterns in the surrounding source code.
+- Preserve unrelated behavior and existing tests.
+
+## Output requirements
+
+- Return exactly one valid JSON object.
+- Do not include Markdown or explanatory text.
+- Generate concise, minimal edits.
+- Avoid reproducing unchanged functions or classes.
+- Prefer replacing the smallest necessary line range.
+- Complete every JSON object and array.
+- Use reflection feedback to correct previous mistakes.
+- Validate public inputs using explicit exceptions.
