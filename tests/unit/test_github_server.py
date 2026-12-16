@@ -1,4 +1,4 @@
-import pytest
+﻿import pytest
 
 from repopilot.mcp.servers.github import GitHubBackend, create_github_mcp_server
 
@@ -39,8 +39,9 @@ async def test_github_server_get_issue_mock():
     server = create_github_mcp_server(backend=backend)
 
     res = await server.call_tool("get_issue", {"repo": "owner/repo", "issue_number": 42})
-    assert not res.is_error
-    data = res.structured_content.get("result", {})
+    blocks, structured = res
+    assert blocks
+    data = structured["result"]
     assert data["number"] == 42
     assert data["title"] == "Bug in parser"
 
@@ -60,9 +61,11 @@ async def test_github_server_create_draft_pr_strictly_draft():
             "base_branch": "main",
         },
     )
-    assert not res.is_error
-    data = res.structured_content.get("result", {})
+    blocks, structured = res
+    assert blocks
+    data = structured["result"]
     assert data["draft"] is True
     assert data["title"] == "Fix: parser bug"
     assert len(backend.mock_prs) == 1
     assert backend.mock_prs[0]["draft"] is True
+

@@ -15,7 +15,8 @@ from pathlib import Path
 from typing import Any, Callable, Coroutine, Dict, List, Optional, Set, Union
 
 import yaml
-from mcp.server.mcpserver import MCPServer
+from mcp.server.fastmcp import FastMCP as MCPServer
+from mcp.server.fastmcp.exceptions import ToolError
 
 logger = logging.getLogger(__name__)
 
@@ -175,28 +176,32 @@ class MCPClient:
             )
 
         server = self._servers[server_name]
-        res = await server.call_tool(tool_name, arguments)
 
-        # Extract structured content or text
-        data: Any = None
-        raw_text = ""
-        is_error = getattr(res, "is_error", False)
+        try:
+            res = await server.call_tool(tool_name, arguments)
+        except ToolError as exc:
+            return ToolResult(
+                tool_name=tool_name,
+                is_error=True,
+                data=None,
+                raw_text=str(exc),
+            )
 
-        if hasattr(res, "structured_content") and res.structured_content:
-            data = res.structured_content.get("result", res.structured_content)
-        elif hasattr(res, "content") and res.content:
-            first_block = res.content[0]
-            raw_text = getattr(first_block, "text", str(first_block))
+        blocks, structured = res if isinstance(res, tuple) else (res, None)
+
+        raw_text = getattr(blocks[0], "text", "") if blocks else ""
+
+        if structured is not None:
+            data = structured.get("result", structured)
+        else:
             try:
                 data = json.loads(raw_text)
-            except Exception:
+            except json.JSONDecodeError:
                 data = raw_text
-        else:
-            data = str(res)
 
         return ToolResult(
             tool_name=tool_name,
-            is_error=bool(is_error),
+            is_error=False,
             data=data,
             raw_text=raw_text or str(data),
         )
