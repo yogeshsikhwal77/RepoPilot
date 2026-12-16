@@ -1,56 +1,349 @@
-import { GitPullRequest } from "lucide-react"
+import { useState } from "react"
 
-import { ThemeToggle } from "@/components/shared/ThemeToggle"
-import { Button } from "@/components/ui/button"
+import {
+  Routes,
+  Route,
+  Navigate,
+  useLocation,
+} from "react-router-dom"
 
-export default function App() {
+import {
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query"
+
+import {
+  Plus,
+  AlertCircle,
+  RefreshCw,
+  ArrowLeft,
+  ArrowRight,
+} from "lucide-react"
+
+import {
+  getHealth,
+  getStats,
+  getRepairs,
+} from "@/api/client"
+
+import { Sidebar } from "@/components/layout/Sidebar"
+import { Header } from "@/components/layout/Header"
+import { StatCards } from "@/components/dashboard/StatCards"
+import { Analytics } from "@/components/dashboard/Analytics"
+import { RepairTable } from "@/components/dashboard/RepairTable"
+import { NewRepair } from "@/components/repair/NewRepair"
+import { RepairDetails } from "@/components/repair/RepairDetails"
+
+function LoadingDashboard() {
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <header className="flex h-16 items-center justify-between border-b px-6">
-        <div className="flex items-center gap-3">
-          <div className="flex size-9 items-center justify-center rounded-xl bg-violet-600 text-white">
-            <GitPullRequest className="size-5" />
-          </div>
+    <div className="space-y-6">
+      <div className="h-9 w-52 animate-pulse rounded-lg bg-muted" />
 
-          <span className="text-lg font-semibold tracking-tight">
-            RepoPilot
-          </span>
-        </div>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+        {Array.from({ length: 5 }, (_, index) => (
+          <div
+            key={index}
+            className="panel h-36 animate-pulse bg-muted"
+          />
+        ))}
+      </div>
 
-        <ThemeToggle />
-      </header>
+      <div className="grid gap-5 xl:grid-cols-[1.8fr_1fr]">
+        <div className="panel h-96 animate-pulse bg-muted" />
+        <div className="panel h-96 animate-pulse bg-muted" />
+      </div>
 
-      <main className="mx-auto max-w-5xl px-6 py-16">
-        <p className="mb-3 text-sm font-medium text-violet-500">
-          Developer workspace
-        </p>
+      <div className="panel h-64 animate-pulse bg-muted" />
+    </div>
+  )
+}
 
-        <h1 className="text-4xl font-semibold tracking-tight">
-          Repository repairs
+function ErrorPanel({
+  onRetry,
+}: {
+  onRetry: () => void
+}) {
+  return (
+    <div className="panel flex flex-col items-center gap-4 px-6 py-20 text-center">
+      <div className="rounded-2xl bg-red-500/10 p-4">
+        <AlertCircle className="size-8 text-red-500" />
+      </div>
+
+      <h2 className="text-xl font-semibold">
+        Unable to load repair data
+      </h2>
+
+      <p className="max-w-md text-sm text-muted-foreground">
+        Check that the RepoPilot FastAPI server is running
+        on port 8000.
+      </p>
+
+      <button
+        className="secondary-button"
+        onClick={onRetry}
+      >
+        <RefreshCw className="size-4" />
+        Try again
+      </button>
+    </div>
+  )
+}
+
+function HistoryPage() {
+  const [page, setPage] = useState(0)
+
+  const limit = 25
+
+  const repairs = useQuery({
+    queryKey: ["repairs", "history", page],
+    queryFn: () => getRepairs(limit, page * limit),
+    refetchInterval: 10000,
+  })
+
+  const stats = useQuery({
+    queryKey: ["stats"],
+    queryFn: getStats,
+    refetchInterval: 10000,
+  })
+
+  if (repairs.isLoading) {
+    return <LoadingDashboard />
+  }
+
+  if (repairs.isError) {
+    return (
+      <ErrorPanel onRetry={() => void repairs.refetch()} />
+    )
+  }
+
+  const total = stats.data?.total_repairs
+
+  const hasNext =
+    total !== undefined
+      ? (page + 1) * limit < total
+      : repairs.data?.length === limit
+
+  return (
+    <div className="space-y-5">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">
+          Repair history
         </h1>
 
-        <p className="mt-3 text-muted-foreground">
-          Generate, test and verify code changes with AI agents.
+        <p className="mt-1 text-sm text-muted-foreground">
+          Review previous repair attempts and their outcomes.
         </p>
+      </div>
 
-        <div className="mt-8 rounded-xl border bg-card p-6 text-card-foreground">
-          <h2 className="text-lg font-semibold">
-            Appearance preview
-          </h2>
+      <RepairTable
+        repairs={repairs.data ?? []}
+        history
+      />
 
-          <p className="mt-2 text-sm text-muted-foreground">
-            Switch between light, dark and system themes using
-            the controls above.
-          </p>
+      <div className="flex items-center justify-between">
+        <button
+          className="secondary-button"
+          disabled={page === 0}
+          onClick={() => setPage((value) => value - 1)}
+        >
+          <ArrowLeft className="size-4" />
+          Previous
+        </button>
 
-          <Button
-            className="mt-5 bg-violet-600 text-white hover:bg-violet-700"
-            disabled
+        <span className="text-sm text-muted-foreground">
+          Page {page + 1}
+        </span>
+
+        <button
+          className="secondary-button"
+          disabled={!hasNext}
+          onClick={() => setPage((value) => value + 1)}
+        >
+          Next
+          <ArrowRight className="size-4" />
+        </button>
+      </div>
+    </div>
+  )
+}
+
+export default function App() {
+  const [collapsed, setCollapsed] = useState(
+    () => localStorage.getItem("repopilot-sidebar") === "true",
+  )
+
+  const [mobileOpen, setMobileOpen] = useState(false)
+  const [newRepairOpen, setNewRepairOpen] = useState(false)
+
+  const location = useLocation()
+  const queryClient = useQueryClient()
+
+  const dashboard = location.pathname === "/"
+
+  const health = useQuery({
+    queryKey: ["health"],
+    queryFn: getHealth,
+    refetchInterval: 15000,
+    retry: 1,
+  })
+
+  const stats = useQuery({
+    queryKey: ["stats"],
+    queryFn: getStats,
+    enabled: dashboard,
+    refetchInterval: 10000,
+  })
+
+  const repairs = useQuery({
+    queryKey: ["repairs", "dashboard"],
+    queryFn: () => getRepairs(100),
+    enabled: dashboard,
+    refetchInterval: 10000,
+  })
+
+  const online =
+    health.data?.status === "healthy" &&
+    health.data.database === "connected" &&
+    !health.isError
+
+  function refresh() {
+    void queryClient.invalidateQueries()
+  }
+
+  function toggleSidebar() {
+    const next = !collapsed
+
+    setCollapsed(next)
+
+    localStorage.setItem(
+      "repopilot-sidebar",
+      String(next),
+    )
+  }
+
+  function openRepair() {
+    setMobileOpen(false)
+    setNewRepairOpen(true)
+  }
+
+  const title = dashboard
+    ? "Dashboard"
+    : location.pathname === "/history"
+      ? "Repair history"
+      : "Repair details"
+
+  const [today] = useState(() =>
+  new Date().toLocaleDateString("en-IN", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }),
+)
+
+  const dashboardContent =
+    stats.isLoading || repairs.isLoading ? (
+      <LoadingDashboard />
+    ) : stats.isError ||
+      repairs.isError ||
+      !stats.data ||
+      !repairs.data ? (
+      <ErrorPanel onRetry={refresh} />
+    ) : (
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-semibold tracking-[-0.04em] sm:text-[30px]">
+              Dashboard
+            </h1>
+
+            <p className="mt-1 text-sm text-muted-foreground">
+              {today}
+            </p>
+          </div>
+
+          <button
+            className="primary-button"
+            onClick={openRepair}
           >
+            <Plus className="size-4" />
             New repair
-          </Button>
+          </button>
         </div>
-      </main>
+
+        <StatCards stats={stats.data} />
+
+        <Analytics
+          stats={stats.data}
+          repairs={repairs.data}
+        />
+
+        <RepairTable repairs={repairs.data} />
+      </div>
+    )
+
+  return (
+    <div className="min-h-screen bg-background">
+      <Sidebar
+        collapsed={collapsed}
+        mobileOpen={mobileOpen}
+        online={online}
+        version={health.data?.version}
+        onCollapse={toggleSidebar}
+        onClose={() => setMobileOpen(false)}
+        onNew={openRepair}
+      />
+
+      <div
+        className={`min-h-screen transition-all duration-300 ${
+          collapsed
+            ? "lg:ml-[78px]"
+            : "lg:ml-[246px]"
+        }`}
+      >
+        <Header
+          title={title}
+          online={online}
+          refreshing={
+            health.isFetching ||
+            stats.isFetching ||
+            repairs.isFetching
+          }
+          onMenu={() => setMobileOpen(true)}
+          onRefresh={refresh}
+        />
+
+        <main className="mx-auto max-w-[1800px] p-4 sm:p-6 lg:p-8">
+          <Routes>
+            <Route
+              path="/"
+              element={dashboardContent}
+            />
+
+            <Route
+              path="/history"
+              element={<HistoryPage />}
+            />
+
+            <Route
+              path="/repairs/:id"
+              element={
+                <RepairDetails key={location.pathname} />
+              }
+            />
+
+            <Route
+              path="*"
+              element={<Navigate to="/" replace />}
+            />
+          </Routes>
+        </main>
+      </div>
+
+      <NewRepair
+        open={newRepairOpen}
+        onOpenChange={setNewRepairOpen}
+      />
     </div>
   )
 }
