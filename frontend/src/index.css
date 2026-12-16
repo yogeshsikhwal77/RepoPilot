@@ -253,3 +253,106 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ==========================================
+   RepoPilot — Interactive Agent Workflow
+   ========================================== */
+
+.agent-workflow {
+  background: #fafbfe;
+}
+
+.dark .agent-workflow {
+  background: #0e0e12;
+}
+
+.agent-workflow .react-flow {
+  background: transparent;
+}
+
+.agent-workflow .react-flow__node {
+  font-family: "Geist Variable", sans-serif;
+}
+
+.agent-workflow .react-flow__node:focus {
+  outline: none;
+}
+
+.agent-workflow .react-flow__node:focus-visible {
+  outline: 2px solid #8b5cf6;
+  outline-offset: 5px;
+  border-radius: 16px;
+}
+
+.agent-workflow .react-flow__handle.agent-handle {
+  width: 6px;
+  height: 6px;
+  min-width: 6px;
+  min-height: 6px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.agent-workflow .react-flow__controls {
+  overflow: hidden;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  box-shadow: 0 4px 16px #0000000a;
+}
+
+.agent-workflow .react-flow__controls-button {
+  width: 34px;
+  height: 34px;
+  border-bottom: 1px solid var(--border);
+  background: var(--card);
+  color: var(--foreground);
+  transition: background 150ms ease;
+}
+
+.agent-workflow .react-flow__controls-button:hover {
+  background: var(--muted);
+}
+
+.agent-workflow .react-flow__controls-button svg {
+  fill: currentColor;
+}
+
+.agent-workflow .react-flow__controls-button:last-child {
+  border-bottom: none;
+}
+
+.agent-workflow .react-flow__edge-path {
+  transition:
+    stroke 300ms ease,
+    stroke-width 300ms ease;
+}
+
+.agent-workflow .react-flow__edge.animated path {
+  stroke-dasharray: 7 5;
+  animation: workflow-flow 0.7s linear infinite;
+}
+
+.agent-workflow .react-flow__attribution {
+  background: transparent;
+  font-size: 9px;
+}
+
+.agent-workflow .react-flow__attribution a {
+  color: var(--muted-foreground);
+}
+
+@keyframes workflow-flow {
+  from {
+    stroke-dashoffset: 24;
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agent-workflow .react-flow__edge.animated path {
+    animation: none;
+  }
+}

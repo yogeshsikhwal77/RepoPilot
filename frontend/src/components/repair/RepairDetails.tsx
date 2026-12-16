@@ -1,14 +1,12 @@
-import { useEffect, useState } from "react"
+import { lazy, Suspense, useEffect, useState } from "react"
 
 import {
   ArrowLeft,
-  Download,
   ShieldCheck,
   Activity,
   CheckCircle2,
   XCircle,
   Circle,
-  FileCode2,
 } from "lucide-react"
 
 import { Link, useParams } from "react-router-dom"
@@ -19,6 +17,7 @@ import {
 } from "@tanstack/react-query"
 
 import { StatusBadge } from "@/components/shared/StatusBadge"
+import { PatchReview } from "@/components/diff/PatchReview"
 
 import {
   getRepair,
@@ -28,6 +27,10 @@ import {
 } from "@/api/client"
 
 import type { AgentEvent } from "@/types"
+
+const AgentWorkflow = lazy(
+  () => import("@/components/agents/AgentWorkflow"),
+)
 
 const agentColors: Record<string, string> = {
   pipeline: "text-zinc-500 dark:text-zinc-400",
@@ -52,6 +55,7 @@ export function RepairDetails() {
     queryKey: ["repair", id],
     queryFn: () => getRepair(id),
     enabled: Boolean(id),
+
     refetchInterval: (query) => {
       const status = query.state.data?.status
 
@@ -184,6 +188,8 @@ export function RepairDetails() {
         Dashboard
       </Link>
 
+      {/* Repair identity and status */}
+
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">
@@ -198,6 +204,8 @@ export function RepairDetails() {
         <StatusBadge status={job.status} />
       </div>
 
+      {/* Issue description */}
+
       <section className="panel p-6">
         <h2 className="section-heading">
           Issue description
@@ -207,6 +215,8 @@ export function RepairDetails() {
           {job.issue}
         </p>
       </section>
+
+      {/* Execution statistics */}
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {[
@@ -244,6 +254,30 @@ export function RepairDetails() {
           </div>
         ))}
       </div>
+
+      {/* Interactive agent workflow */}
+
+      <Suspense
+        fallback={
+          <div className="panel flex h-[520px] items-center justify-center">
+            <div className="flex flex-col items-center gap-4">
+              <div className="size-10 animate-spin rounded-full border-2 border-muted border-t-violet-500" />
+
+              <p className="text-sm text-muted-foreground">
+                Loading agent workflow...
+              </p>
+            </div>
+          </div>
+        }
+      >
+        <AgentWorkflow
+          events={events}
+          status={job.status}
+          connection={connection}
+        />
+      </Suspense>
+
+      {/* Live execution timeline */}
 
       <section className="panel p-5 sm:p-6">
         <div className="flex items-center justify-between gap-3">
@@ -332,6 +366,8 @@ export function RepairDetails() {
         </div>
       </section>
 
+      {/* Verification report */}
+
       {job.verification_reason && (
         <section className="panel p-6">
           <div className="flex items-center gap-2">
@@ -362,54 +398,21 @@ export function RepairDetails() {
         </section>
       )}
 
+      {/* Execution errors */}
+
       {job.error_message && (
         <div className="rounded-xl border border-red-500/20 bg-red-500/10 p-5 text-sm text-red-600 dark:text-red-400">
           {job.error_message}
         </div>
       )}
 
+      {/* Monaco patch review */}
+
       {job.patch && job.status === "verified" && (
-        <section className="panel overflow-hidden">
-          <div className="flex flex-wrap items-center justify-between gap-3 p-5">
-            <div className="flex items-center gap-2">
-              <FileCode2 className="size-5 text-violet-500" />
-
-              <h2 className="section-heading">
-                Verified patch
-              </h2>
-            </div>
-
-            <button
-              onClick={downloadPatch}
-              className="secondary-button"
-            >
-              <Download className="size-4" />
-              Download patch
-            </button>
-          </div>
-
-          <pre className="overflow-x-auto border-t bg-muted/30 py-4 font-mono text-xs leading-6">
-            {job.patch.split("\n").map((line, index) => (
-              <div
-                key={index}
-                className={`min-w-max px-5 ${
-                  line.startsWith("+++")
-                    || line.startsWith("---")
-                    ? "font-semibold text-foreground"
-                    : line.startsWith("+")
-                      ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
-                      : line.startsWith("-")
-                        ? "bg-red-500/10 text-red-700 dark:text-red-400"
-                        : line.startsWith("@@")
-                          ? "bg-blue-500/10 text-blue-600 dark:text-blue-400"
-                          : "text-muted-foreground"
-                }`}
-              >
-                {line || " "}
-              </div>
-            ))}
-          </pre>
-        </section>
+        <PatchReview
+          patch={job.patch}
+          onDownload={downloadPatch}
+        />
       )}
     </div>
   )
