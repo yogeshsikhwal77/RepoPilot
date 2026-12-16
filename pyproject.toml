@@ -41,3 +41,6 @@ dev = [
 [tool.pytest.ini_options]
 pythonpath = [".", "src"]
 testpaths = ["tests"]
+
+[project.scripts]
+repopilot = "repopilot.cli:main"
