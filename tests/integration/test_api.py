@@ -184,17 +184,16 @@ def test_benchmark_reports(client):
     assert len(data["synthetic"]) == 5
     assert all(row["resolved"] for row in data["synthetic"])
 
-    assert len(data["independent"]) == 8
-
-    assert sum(
-        row["generated"]
-        for row in data["independent"]
-    ) == 5
-
-    assert sum(
-        row["resolved"]
-        for row in data["independent"]
-    ) == 1
+    rows = data["independent"]
+    assert len(rows) == 12
+    assert len({row["instance"] for row in rows}) == 12
+    resolved = {row["instance"] for row in rows if row["resolved"]}
+    generated = {row["instance"] for row in rows if row["generated"]}
+    assert resolved == generated == {
+        "django__django-13230",
+        "django__django-13447",
+        "django__django-13660",
+    }
 
     assert [
         row["resolved"]

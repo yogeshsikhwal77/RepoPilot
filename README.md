@@ -17,15 +17,11 @@ repair history, patch inspection, system status, and benchmark results.
 | Synthetic repair benchmark | 5/5 resolved |
 | Synthetic regressions | 0/5 |
 | Average synthetic repair time | 16.99 seconds |
-| Independent SWE-bench Lite subset | 1/8 resolved |
-| Independent candidate generation | 5/8 |
-| Feedback-assisted Flask experiment | Resolved |
+| V3 development subset | 3/8 resolved (37.5%) |
+| V3 held-out subset | 3/12 resolved (25%) |
+| Feedback-assisted Flask experiment | Resolved separately |
 
-The SWE-bench result measures a selected eight-task subset,
-not the complete SWE-bench Lite dataset.
-
-The Flask feedback-assisted experiment is reported separately
-because official evaluation feedback informed the retry.
+RepoPilot submitted patches for three of the twelve held-out issues. All three passed the official SWE-bench harness. The nine issues without patches count as unresolved. Nine of the twelve tasks came from Django, so results may differ on other repositories.
 
 See the [evaluation report](eval/reports/benchmark_summary.md)
 for methodology, results, and limitations.
@@ -217,7 +213,7 @@ python scripts/test_docker_sandbox.py
 
 - Primarily focused on Python repositories.
 - Independent real-world evaluation covers a small task subset.
-- Post-baseline agent improvements require further evaluation.
+- All three held-out resolutions came from Django.
 - Live repair depends on model availability and provider limits.
 - Docker environments must contain the dependencies required
   by the target repository.
