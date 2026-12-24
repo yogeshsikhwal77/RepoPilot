@@ -85,9 +85,16 @@ Avoid:
 - Use exact source paths and line numbers.
 - Line numbers are 1-based and inclusive.
 - Every edit must remain within its referenced chunk.
-- Calculate source line numbers from the chunk's start_line.
-- The first entry in lines corresponds to start_line.
-- The entry at index i corresponds to start_line + i.
+- Every source line is prefixed with its actual line number.
+- Use the supplied line numbers directly.
+- Never calculate or estimate line numbers.
+- Line-number prefixes are metadata, not source code.
+- Never include line-number prefixes in replacement_lines.
+- Preserve all original indentation after the prefix.
+- Verify that the selected line contains the statement
+  you intend to replace.
+- Never replace a blank line when correcting an existing
+  non-empty statement.
 - Never invent existing identifiers, imports, APIs or source lines.
 - Verify that referenced variables and functions are available.
 - Inspect relevant implementation code before editing.
