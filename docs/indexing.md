@@ -1,6 +1,6 @@
 # Indexing: parser, symbol graph, BM25, embedder and coverage map
 
-Authors: Yogesh (BM25, embedder, coverage map) and Vibhav (parser, symbol graph). Week 1. Status: done, 60 unit tests passing (18 + 42) on Python 3.14; Yogesh's 18 also on 3.12.
+Authors: Yogesh (BM25, embedder, coverage map) and Vibhav (parser, symbol graph).
 
 This document covers the five files that turn a repository's code into something the retrieval layer can search and the tester can use:
 
@@ -508,12 +508,8 @@ Notes for Windows: save source files as UTF-8 without a BOM (the parser tolerate
 | `rank-bm25` | BM25 verification test (dev only) |
 | `sentence-transformers` | MiniLM backend (optional) |
 
-`symbol_graph.py` imports `symbol_id` from `coverage_map.py`, so the two files must be on the same branch.
+`symbol_graph.py` imports `symbol_id` from `coverage_map.py`.
 
-## Open items
-- Closed: `symbol_graph.py` uses the `"{path}::{symbol}"` id format, through `symbol_id()` in `to_symbol_ids()`.
-- Replace the stand-in chunker in `helpers.py` with `parse_repo` output, which now follows the contracts above.
-- Build `retrieval/graph_expand.py` and `retrieval/impact.py` as thin wrappers over `neighbors()` and `to_symbol_ids()`; the traversal already exists and should not be written twice.
-- Use one root for the parser and the coverage map when running the pipeline (contract 7).
-- Decide with the eval whether to add a module-level chunk per file, and whether to follow `__init__.py` re-exports.
-- Run `SentenceTransformerEmbedder` once with real chunks and compare it with `HashingEmbedder` in the week-3 recall@k table.
+## From indexes to agents
+
+The [runtime](../src/repopilot/runtime.py) builds the symbol graph and coverage map from the same repository. [Graph expansion](../src/repopilot/retrieval/graph_expand.py) adds neighboring chunks, and [impact analysis](../src/repopilot/retrieval/impact.py) identifies callers and related tests. See [How RepoPilot selects evidence](agents.md) for the ranking example and final prompt selection.

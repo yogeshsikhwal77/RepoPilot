@@ -52,9 +52,12 @@ including retrieval, failed tests, retries and the final verification checks.
 The [SWE-bench prediction workflow](docs/architecture.md#how-benchmark-predictions-differ)
 uses external grading.
 
+[Explore the seven agents](docs/agents.md) with a ranking example, an edit
+example and a guide to diagnosing failed repairs.
+
 ## Core engineering features
 
-- Tree-sitter source parsing and AST context expansion
+- Python AST parsing and source context expansion
 - Symbol and dependency graphs
 - BM25 and vector retrieval with reciprocal rank fusion
 - Production-first evidence ranking
