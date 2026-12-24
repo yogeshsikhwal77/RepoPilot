@@ -28,37 +28,29 @@ for methodology, results, and limitations.
 
 ## Architecture
 
+The CLI and the web dashboard share a Python repair runtime. The dashboard
+submits work through FastAPI. The CLI calls the runtime directly.
+
 ```mermaid
 flowchart TD
-    A[React dashboard / CLI] --> B[FastAPI / Runtime]
-    B --> C[Planner]
-    C --> D[Retriever]
-    D --> E[Navigator]
-    E --> F[Coder]
-    F --> G[Docker Tester]
-    G -->|Tests fail| H[Reflector]
-    H --> F
-    G -->|Tests pass| I[Verifier]
-    I -->|Approved| J[Verified patch]
-    I -->|Rejected| K[Repair rejected]
-
-    L[AST index and symbol graph] --> D
-    L --> E
-    M[Hybrid retrieval] --> D
+    A[React dashboard] --> B[FastAPI worker]
+    B --> C[Build repository index]
+    D[CLI] --> C
+    C --> E[Planner]
+    E --> F[Retriever then Navigator]
+    F --> G[Coder]
+    G --> H[Docker Tester]
+    H -->|Failure with retries left| I[Reflector]
+    I --> G
+    H -->|Pass or retry limit reached| J[Verifier]
+    J -->|Approved and tests passed| K[Report with patch]
+    J -->|Rejected| L[Report without patch]
 ```
 
-The runtime coordinates seven specialist agents:
-
-- Planner: decomposes the issue into repair tasks.
-- Retriever: retrieves relevant source evidence.
-- Navigator: analyzes dependencies and impacted tests.
-- Coder: generates evidence-grounded source edits.
-- Tester: evaluates candidates in an isolated workspace.
-- Reflector: analyzes unsuccessful repair attempts.
-- Verifier: validates patch correctness and test reports.
-
-The orchestration layer enforces execution budgets and bounded
-reflection loops.
+[Trace a complete repair](docs/architecture.md) through the seven agents,
+including retrieval, failed tests, retries and the final verification checks.
+The [SWE-bench prediction workflow](docs/architecture.md#how-benchmark-predictions-differ)
+uses external grading.
 
 ## Core engineering features
 
