@@ -147,3 +147,18 @@ eval/predictions/
 artifacts/
 
 eval/logs/
+
+# Benchmark execution logs
+eval/logs_*/
+
+# Generated predictions and backups
+eval/predictions_*/
+
+# Local benchmark archives
+benchmark_*.zip
+
+# Intermediate evaluation reports
+eval/reports/repair_results_average.json
+eval/reports/swebench/flask_v1.json
+eval/reports/swebench/flask_v1_results.json
+eval/reports/swebench/flask_v2.json
