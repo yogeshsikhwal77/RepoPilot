@@ -684,7 +684,7 @@ class CoderAgent(BaseAgent):
             validator=valid_edits,
             loop_index=state.loop_count,
             temperature=self.config.temperature,
-            max_tokens=3072,
+            max_tokens=6144,
         )
         print("\n[Coder] Model:", response.model_used)
         print("[Coder] Tier:", response.tier_used)
