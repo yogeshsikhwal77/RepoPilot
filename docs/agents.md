@@ -1,114 +1,361 @@
-# How RepoPilot selects evidence and edits code
+# Agent System
 
-A repair can fail at three separate points. Search may miss the right file, context selection may drop the relevant lines, or the model may edit the wrong statement. This guide traces the data at each point. For the execution graph and an end-to-end retry example, see [Architecture](architecture.md).
+RepoPilot divides software repair into seven specialized agents. Each agent handles a specific stage of the repair process and exchanges information through a shared execution state.
 
-## Seven agents, four model-backed roles
+The system combines LLM-based reasoning with deterministic search, static analysis and automated testing.
 
-[Runtime construction](../src/repopilot/runtime.py) connects four agents to the model router. The other three use local search, graph traversal and test execution. A task assigned to an agent does not imply a separate model call.
+## Agent overview
 
-| Agent | Mechanism | Output to inspect |
+| Agent | Responsibility | Execution method |
 |---|---|---|
-| [Planner](../src/repopilot/agents/planner.py) | Validates a structured plan generated from the issue | Task descriptions, dependencies and role assignments in `task_graph` |
-| [Retriever](../src/repopilot/agents/retriever.py) | Extracts queries, fuses two rankings and expands graph neighbors | Source excerpts in `collected_evidence` |
-| [Navigator](../src/repopilot/agents/navigator.py) | Follows callers and identifies related tests | Additional evidence and the `impact_set` |
-| [Coder](../src/repopilot/agents/coder.py) | Selects source lines, requests structured edits and builds unified diffs | `draft_patches` |
-| [Tester](../src/repopilot/agents/tester.py) | Applies drafts to a temporary copy and runs tests | `current_test_report`, including failures and isolation status |
-| [Reflector](../src/repopilot/agents/reflector.py) | Turns failure output into a diagnosis and suggested next action | `reflection_notes` for the next draft |
-| [Verifier](../src/repopilot/agents/verifier.py) | Checks patch and test evidence before requesting model review | Approval and executable checks in `verification_verdict` |
+| Planner | Interpret the issue and create repair tasks | LLM |
+| Retriever | Find relevant source code | Hybrid search |
+| Navigator | Analyze dependencies and affected tests | Graph traversal |
+| Coder | Generate candidate source edits | LLM + validation |
+| Tester | Execute candidate patches against tests | Docker + pytest |
+| Reflector | Analyze unsuccessful repair attempts | LLM |
+| Verifier | Evaluate candidate correctness | Deterministic checks + LLM |
 
-## 1. From an issue to ranked chunks
-
-Consider the illustrative issue “Calling `Cart.total` raises `ValueError` in `shop/cart.py`.” The [scheduler](../src/repopilot/orchestrator/scheduler.py) adds descriptions assigned to the current role. The Retriever extracts up to eight distinct queries, including file paths, exception names, dotted identifiers and quoted text. Extraction order matters when the issue contains many identifiers.
-
-For each query the [hybrid retriever](../src/repopilot/retrieval/hybrid.py) runs two searches over the same [index](indexing.md).
-
-- **BM25** rewards matching tokens and accounts for term frequency, rarity and chunk length. An uncommon identifier can distinguish one implementation from many related files.
-- **Vector search** compares normalized feature-hashing vectors by dot product. The default vector representation uses code tokens. An optional learned embedding backend is described in the indexing guide.
-
-### Worked example of reciprocal rank fusion
-
-The [retrieval configuration](../configs/retrieval.yaml) supplies a fusion constant of 60 and weights of 0.45 for BM25 and 0.40 for vector search. Ranks start at one. Each appearance contributes `weight / (60 + rank)`. The retriever sums contributions across both lists and all queries.
-
-| Illustrative chunk | BM25 rank | Vector rank | Score for one query |
-|---|---:|---:|---:|
-| A | 1 | Absent | 0.45 / 61 ≈ 0.00738 |
-| B | 4 | 2 | 0.45 / 64 + 0.40 / 62 ≈ 0.01348 |
-
-B wins because both searches found it near the top. The scores express relative rank. The graph weight in YAML does not enter this two-list calculation. Graph expansion happens afterward.
-
-With the repository configuration loaded, the runtime requests up to 50 candidates per search and keeps ten fused seeds. The current `RetrievalConfig.from_yaml` reads `final_top_k` but leaves `candidate_k` at its default of 50. Changing `initial_top_k` alone therefore has no effect on this path.
-
-## 2. From ranked chunks to the Coder prompt
+## Execution workflow
 
 ```mermaid
 flowchart TD
-    Q[Extracted queries] --> B[BM25]
-    Q --> V[Hashed vector search]
-    B --> F[Reciprocal rank fusion]
-    V --> F
-    F --> S[Seeds and graph neighbors]
-    S --> N[Navigator]
-    N --> I[Impacted tests for Tester]
-    N --> M[Merge unique evidence]
-    S --> M
-    M --> C[Validate source and select context]
-    C --> P[Numbered lines for Coder]
+    A[User Issue] --> B[Planner]
+    B --> C[Retriever]
+    C --> D[Navigator]
+    D --> E[Coder]
+    E --> F[Tester]
+
+    F --> G{Tests passed?}
+
+    G -->|Yes| H[Verifier]
+    G -->|No| I{Retry budget available?}
+
+    I -->|Yes| J[Reflector]
+    J --> E
+
+    I -->|No| H
+
+    H --> K{Approved?}
+    K -->|Yes| L[Verified Candidate]
+    K -->|No| M[Rejected Candidate]
 ```
 
-The [graph expansion](../src/repopilot/retrieval/graph_expand.py) step adds neighbors to the seeds. The Navigator traces upstream callers through [impact analysis](../src/repopilot/retrieval/impact.py). Its [reranker](../src/repopilot/retrieval/reranker.py) adds symbol, path and content matches to the base score and subtracts a penalty for graph distance. The scheduler keeps existing evidence and appends previously unseen chunk IDs. A Navigator ranking is therefore only one input to the final prompt.
+A successful first attempt normally executes six agents. The Reflector is activated only when another repair attempt is required.
 
-The Coder makes a separate selection.
+---
 
-1. Read the cited file under the repository root and check that the range and excerpt agree with the source.
-2. For an explicit reference such as `shop/cart.py:42`, look in already retrieved files and add up to 12 lines on either side. This step cannot recover a file absent from those sources.
-3. Prefer explicit production references, then other production code, bundled dependencies, examples or documentation, and finally tests. Within each group, score issue overlap and cues such as function definitions.
-4. Skip duplicate ranges and chunks that exceed the remaining character budget. Select at most ten chunks, including at most two test chunks. The 11,000-character limit applies to the compact evidence before numbering and prompt metadata.
-5. Prefix each source line with its actual line number for the model. Keep the original source separately for constructing diffs.
+## 1. Planner
 
-### Why file recall can be misleading
+**Purpose:** Convert a natural-language issue into an actionable repair plan.
 
-In the held-out Django auto-reloader case, retrieval found `django/utils/autoreload.py`, but none of its chunks appeared in the Coder's final selection. In the Flask routes case, the available evidence already lacked the CLI implementation. Inspecting the available and selected lists separately distinguishes these two failure modes.
+The Planner interprets the user's problem, identifies the expected behavior and decomposes the repair into smaller tasks.
 
-## 3. From a model response to a patch
+### Example
 
-The [Coder prompt](../src/repopilot/llm/prompts/coder.md) asks for edits tied to a supplied chunk. For a two-line addition function with a subtraction on line 2, the Coder can return the following edit.
+User input:
+
+> Division produces incorrect results when the quotient contains a fractional value.
+
+A possible repair plan:
+
+1. Locate the division implementation.
+2. Identify the relevant arithmetic behavior.
+3. Inspect existing input validation.
+4. Correct the implementation.
+5. Run affected tests.
+6. Verify the candidate patch.
+
+The Planner provides direction for the repair pipeline. Source modifications are handled separately by the Coder.
+
+**Implementation:** [planner.py](../src/repopilot/agents/planner.py)
+
+---
+
+## 2. Retriever
+
+**Purpose:** Find source code relevant to the reported issue.
+
+The Retriever extracts search queries from the issue description and searches the repository indexes.
+
+It combines:
+
+- BM25 lexical retrieval
+- Vector similarity search
+- Reciprocal Rank Fusion
+- Graph-based evidence expansion
+- Candidate deduplication
+
+Retrieved code is represented as evidence with source citations.
+
+### Example
+
+For a discount calculation issue, relevant evidence might include:
+
+```text
+pricing.py:8-15
+checkout.py:20-35
+tests/test_pricing.py:4-18
+```
+
+These citations allow later agents to associate proposed edits with specific repository locations.
+
+**Implementation:** [retriever.py](../src/repopilot/agents/retriever.py)
+
+---
+
+## 3. Navigator
+
+**Purpose:** Understand relationships between retrieved source code and surrounding repository components.
+
+A relevant search result may identify where a function is called while the underlying defect exists elsewhere.
+
+The Navigator explores the repository's symbol graph to discover related definitions and dependencies.
+
+```mermaid
+flowchart LR
+    A[order_total] --> B[shipping_fee]
+    A --> C[discount calculation]
+    D[test_order_total] --> A
+```
+
+For a shipping calculation issue, both `order_total()` and `shipping_fee()` may be relevant.
+
+The Navigator:
+
+- Expands evidence through graph relationships
+- Examines connected symbols
+- Reranks candidate source chunks
+- Identifies potentially affected tests
+- Produces an impact set for the Tester
+
+The impact set is an estimate based on available repository information.
+
+**Implementation:** [navigator.py](../src/repopilot/agents/navigator.py)
+
+---
+
+## 4. Coder
+
+**Purpose:** Generate minimal source modifications grounded in repository evidence.
+
+The Coder receives the issue, relevant repair tasks, retrieved evidence and any feedback from previous attempts.
+
+It generates structured source edits using chunk identifiers and line numbers.
+
+### Structured edit format
 
 ```json
 {
   "edits": [
     {
-      "chunk_id": "calc.py:1-2",
+      "chunk_id": "orders/shipping.py:1-5",
       "start_line": 2,
       "end_line": 2,
-      "replacement_lines": ["    return a + b"]
+      "replacement_lines": [
+        "    if subtotal >= 5000:"
+      ]
     }
   ]
 }
 ```
 
-The range is inclusive. The Coder replaces `lines[start_line - 1:end_line]` and applies edits from the end of each file toward the beginning. Earlier changes therefore cannot shift a later edit's coordinates. The prefix shown to the model is absent from the replacement text.
+The application converts validated edits into unified diffs.
 
-The Coder rejects unknown chunk IDs, overlapping ranges and mixed base commits. It compiles changed Python and checks for newly unreachable statements. A syntactically valid change can still be ineffective. In the development Astropy example, generated code landed inside a docstring and left the executable logic unchanged.
+```diff
+-    if subtotal > 5000:
++    if subtotal >= 5000:
+```
 
-## 4. Model escalation and repair retries
+### Edit validation
 
-| Decision | Trigger | What changes |
-|---|---|---|
-| [Router escalation](../src/repopilot/llm/router.py) | The initial response fails a configured check, such as invalid JSON or a rejected edit structure | A stronger model receives the request during the same stage |
-| [Graph retry](../src/repopilot/orchestrator/graph.py) | A test run fails and the execution budget permits another attempt | Reflection adds failure information before the Coder drafts again |
+The Coder implementation checks that:
 
-The [Groq profile](../configs/routing.yaml) pairs GPT-OSS 20B with GPT-OSS 120B. Calls that pass a loop index of at least one can start on the stronger tier. When a call escalates, the router aggregates usage across both attempts. A reported completion total can therefore exceed a single request's output limit.
+- Referenced evidence chunks exist
+- Edit ranges remain within their cited source locations
+- Replacement lines follow the expected format
+- Independent edits do not overlap
 
-An empty edit list leaves no candidate for external grading. A test failure is different because the runtime has an executable candidate and a failure report to inspect. The independent [benchmark script](../eval/generate_prediction.py) drafts a candidate and leaves grading to the SWE-bench harness.
+The Coder prompt also instructs the model to preserve existing behavior, indentation, control flow and public interfaces.
 
-## 5. Diagnosing a run
+If the available evidence is insufficient, the model can return an empty edit list.
 
-| Observation | First check |
+**Implementation:** [coder.py](../src/repopilot/agents/coder.py)
+
+**Prompt:** [coder.md](../src/repopilot/llm/prompts/coder.md)
+
+---
+
+## 5. Tester
+
+**Purpose:** Determine whether the candidate patch passes the repository's tests.
+
+The Tester creates a temporary workspace, copies the repository and applies the generated changes.
+
+It supports a two-stage testing strategy.
+
+```mermaid
+flowchart TD
+    A[Candidate Patch] --> B[Temporary Workspace]
+    B --> C[Apply Patch]
+    C --> D{Impacted tests available?}
+
+    D -->|Yes| E[Run Impacted Tests]
+    D -->|No| F[Run Full Suite]
+
+    E -->|Pass| F
+    E -->|Fail| G[Failure Report]
+
+    F --> H[Test Report]
+```
+
+Running affected tests first can identify unsuccessful candidates before executing the complete suite.
+
+The test report records information such as:
+
+- Number of tests executed
+- Failed test identifiers
+- Execution logs
+- Full-suite completion
+- Network isolation status
+
+Web-based repairs require Docker-isolated execution.
+
+**Implementation:** [tester.py](../src/repopilot/agents/tester.py)
+
+---
+
+## 6. Reflector
+
+**Purpose:** Analyze unsuccessful repair attempts and generate actionable feedback.
+
+When a candidate fails testing, the Reflector examines the failure information and identifies a possible cause.
+
+Its feedback can guide the next Coder attempt.
+
+### Example feedback
+
+```json
+{
+  "failure_type": "Boundary condition",
+  "root_cause": "The comparison excludes the threshold value.",
+  "next_action": "Check whether the threshold should be inclusive."
+}
+```
+
+The feedback is stored in the shared state and supplied to the Coder.
+
+Subsequent edits are generated against the original source evidence. Previously rejected candidates are not automatically treated as applied changes.
+
+The retry process is bounded by the configured execution budget.
+
+**Implementation:** [reflector.py](../src/repopilot/agents/reflector.py)
+
+**Prompt:** [reflector.md](../src/repopilot/llm/prompts/reflector.md)
+
+---
+
+## 7. Verifier
+
+**Purpose:** Decide whether a candidate patch is technically acceptable for user review.
+
+The Verifier combines executable checks with an LLM-based correctness assessment.
+
+### Stage 1 — Deterministic validation
+
+The implementation checks conditions including:
+
+- A non-empty passing test report
+- Full-suite execution
+- Required sandbox isolation
+- Coverage of impacted tests
+- Valid patch paths
+- Consistent patch base revisions
+- Patch applicability
+- Python syntax validity
+
+Candidates that fail these checks are rejected before model-based review.
+
+### Stage 2 — Technical review
+
+The LLM evaluates the candidate against the original issue, retrieved evidence, generated patch and test report.
+
+It considers whether the repair:
+
+- Addresses the reported defect
+- Preserves existing functionality
+- Avoids unrelated modifications
+- Maintains appropriate validation
+- Introduces any evident regression
+
+### Example verdict
+
+```json
+{
+  "approved": true,
+  "reasoning": "The inclusive comparison corrects the shipping threshold while preserving the existing fee calculation."
+}
+```
+
+A verified result indicates that the candidate satisfied the implemented checks and technical review. It does not guarantee correctness for every possible input.
+
+Approval does not authorize automatic merging or deployment.
+
+**Implementation:** [verifier.py](../src/repopilot/agents/verifier.py)
+
+**Prompt:** [verifier.md](../src/repopilot/llm/prompts/verifier.md)
+
+---
+
+## Shared state and orchestration
+
+RepoPilot uses LangGraph to coordinate execution through `AgentState`.
+
+The state contains the issue, evidence, candidate patches, test reports, reflection feedback and resource usage.
+
+Agents return updates to this state as the workflow progresses.
+
+The orchestration graph controls conditional transitions, including whether to retry after a failed test.
+
+Execution limits are used to control:
+
+- Token consumption
+- Model cost
+- Tool calls
+- Reflection iterations
+
+These limits help prevent repeated unsuccessful attempts from consuming unrestricted resources.
+
+## Example execution
+
+The following measurements come from a local repair demonstration involving an incorrect shipping fee threshold.
+
+| Agent | Result | Tokens |
+|---|---|---:|
+| Planner | Created 5 repair tasks | 908 |
+| Retriever | Retrieved 6 evidence items | 0 |
+| Navigator | Completed dependency analysis | 0 |
+| Coder | Generated 1 candidate patch | 2,932 |
+| Tester | Passed 6 tests | 0 |
+| Reflector | Skipped | 0 |
+| Verifier | Approved candidate | 2,379 |
+| **Total** | **Verified** | **6,219** |
+
+A zero-token entry indicates that the stage did not consume LLM tokens during this run.
+
+## Source references
+
+| Component | Implementation |
 |---|---|
-| Expected file missing from available evidence | Extracted queries, index coverage and fused seeds |
-| File available but correct function missing from selected evidence | Candidate ranges, source validation, priority and remaining budget |
-| Model points to a line within a valid chunk but invents a new chunk ID | Compare the returned ID with the exact IDs in the Coder prompt |
-| Patch applies but behavior is unchanged | Read the diff beside the original function, then inspect the failing test |
-| Tests pass but no approved diff is returned | Check full-suite status, test count, impacted tests, isolation and the verification verdict |
+| Agent base classes | [base.py](../src/repopilot/agents/base.py) |
+| Execution graph | [graph.py](../src/repopilot/orchestrator/graph.py) |
+| Shared state | [state.py](../src/repopilot/orchestrator/state.py) |
+| Task scheduling | [scheduler.py](../src/repopilot/orchestrator/scheduler.py) |
+| LLM routing | [router.py](../src/repopilot/llm/router.py) |
+| Runtime initialization | [runtime.py](../src/repopilot/runtime.py) |
 
-For executable examples, see the [Coder tests](../tests/unit/test_coder_optimization.py), [router tests](../tests/unit/test_router.py) and [scripted repair integration test](../tests/integration/test_runtime.py). The [evaluation report](../eval/reports/benchmark_summary.md) separates development observations from held-out results.
+## Related documentation
+
+- [System Architecture](architecture.md)
+- [Retrieval and Indexing](retrieval.md)
+- [Evaluation and Results](evaluation.md)

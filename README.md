@@ -2,644 +2,428 @@
 
 # RepoPilot
 
-### Multi-Agent AI System for Automated Repository Repair
+### Multi-Agent AI System for Automated Software Repair
 
-An evidence-grounded AI coding system that understands Python repositories,
-generates repair patches, executes tests in Docker, and iteratively
-improves unsuccessful repairs.
+An AI-powered coding system that analyzes Python repositories,
+locates relevant source code, generates evidence-grounded patches
+and verifies repairs through Docker-isolated testing.
 
-[![CI](https://github.com/yogeshsikhwal77/RepoPilot/actions/workflows/ci.yml/badge.svg)](https://github.com/yogeshsikhwal77/RepoPilot/actions/workflows/ci.yml)
-![Python](https://img.shields.io/badge/Python-3.14-3776AB?logo=python&logoColor=white)
-![LangGraph](https://img.shields.io/badge/LangGraph-Orchestration-1C3C3C)
-![FastAPI](https://img.shields.io/badge/FastAPI-Backend-009688?logo=fastapi&logoColor=white)
-![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
-![Docker](https://img.shields.io/badge/Docker-Sandbox-2496ED?logo=docker&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.14-3776AB?style=flat-square&logo=python&logoColor=white)
+![LangGraph](https://img.shields.io/badge/LangGraph-Orchestration-1C3C3C?style=flat-square)
+![FastAPI](https://img.shields.io/badge/FastAPI-Backend-009688?style=flat-square&logo=fastapi&logoColor=white)
+![React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-Frontend-3178C6?style=flat-square&logo=typescript&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Sandbox-2496ED?style=flat-square&logo=docker&logoColor=white)
 
-![Tests](https://img.shields.io/badge/Tests-249%20Passed-22C55E)
-![Agents](https://img.shields.io/badge/AI%20Agents-7-8B5CF6)
-![Evaluation](https://img.shields.io/badge/Evaluation-SWE--bench%20Lite-F59E0B)
+![Tests](https://img.shields.io/badge/Tests-253%20Passed-22C55E?style=flat-square)
+![Agents](https://img.shields.io/badge/AI%20Agents-7-8B5CF6?style=flat-square)
+![Evaluation](https://img.shields.io/badge/Evaluation-SWE--bench%20Lite-F59E0B?style=flat-square)
 
 [Quick Start](#quick-start) ·
-[Architecture](docs/architecture.md) ·
-[Agent Internals](docs/agents.md) ·
-[Benchmarks](eval/reports/benchmark_summary.md) ·
+[Architecture](#system-architecture) ·
+[Demo](#repair-demonstration) ·
+[Benchmarks](#evaluation-results) ·
 [Documentation](#documentation)
 
 </div>
 
 ---
 
+![RepoPilot Dashboard](docs/images/dashboard.png)
+
 ## Overview
 
-Repairing a software defect across a large repository requires locating
-relevant code, understanding dependencies, identifying affected tests,
-generating a compatible change and verifying its behavior.
+Fixing a software defect requires more than generating a piece of code. A developer must understand the issue, locate the relevant implementation, identify dependencies, preserve existing behavior and verify the proposed changes.
 
-RepoPilot divides this process among seven specialized agents coordinated
-through LangGraph.
+RepoPilot automates this workflow through seven specialized agents coordinated by LangGraph.
 
-The system builds a searchable representation of a Python repository,
-retrieves relevant source evidence, generates structured edits and
-evaluates candidate patches inside isolated Docker environments.
+Given a Python repository and a natural-language issue description, RepoPilot builds a searchable representation of the codebase, retrieves relevant source evidence, generates a candidate patch and evaluates it inside an isolated Docker environment.
 
-When tests fail, a reflection agent analyzes the failure and provides
-feedback for another repair attempt within a bounded execution budget.
+When tests fail, a reflection agent analyzes the failure and provides feedback for another repair attempt within a bounded execution budget.
 
-A React dashboard provides real-time execution monitoring, repair history,
-patch inspection and benchmark visualization.
+The resulting patch is presented for human review through a web dashboard or command-line interface. The original repository remains unchanged.
 
-## Project Highlights
+## Key Features
 
 | Capability | Implementation |
 |---|---|
 | Multi-agent orchestration | Seven specialized agents coordinated through LangGraph |
-| Repository understanding | Python AST parsing and symbol dependency graphs |
-| Retrieval | BM25, vector search and reciprocal rank fusion |
-| Context selection | Source-aware ranking and explicit line references |
-| Patch generation | Structured JSON edits converted into unified diffs |
-| Execution | Docker-based isolated testing |
+| Repository understanding | Python AST parsing, symbol extraction and dependency graphs |
+| Hybrid retrieval | BM25, vector similarity and Reciprocal Rank Fusion |
+| Context selection | Graph expansion, relevance reranking and source citations |
+| Patch generation | Structured source edits converted into unified diffs |
+| Automated testing | Impacted-test selection and full-suite execution |
 | Self-correction | Failure analysis and bounded reflection loops |
-| Verification | Executable checks and model-assisted review |
-| Model routing | Adaptive model selection and escalation |
-| Monitoring | Live execution events through Server-Sent Events |
-| Evaluation | Synthetic repair tasks and official SWE-bench grading |
+| Verification | Deterministic validation and LLM-assisted review |
+| Execution isolation | Docker-based testing in temporary workspaces |
+| Observability | Agent timelines, token usage, execution metrics and live events |
+| Code review | Interactive split diff viewer and downloadable patches |
+| Evaluation | Synthetic repair benchmarks and SWE-bench Lite evaluation |
 
----
+## Repair Demonstration
 
-## Example Repair
+The following example demonstrates a complete repair performed through the RepoPilot dashboard.
 
-### Issue
+### 1. Submit an issue
 
-> Customers are being charged more when a discount is applied.
-> Correct the pricing calculation while preserving input validation
-> and existing tests.
+Select a local Python repository and describe the observed defect.
 
-### Defective implementation
+> Customers are incorrectly charged a shipping fee when their order value is exactly ₹5,000. Orders worth ₹5,000 or more should qualify for free shipping after discounts have been applied. Preserve existing discount validation and shipping charges for smaller orders.
 
-```python
-def calculate_price(price, discount_percent):
-    if price < 0:
-        raise ValueError("Invalid price")
+![New repair interface](docs/images/new-repair.png)
 
-    if not 0 <= discount_percent <= 100:
-        raise ValueError("Invalid discount")
+### 2. Monitor agent execution
 
-    discount = price * discount_percent / 100
+RepoPilot plans the repair, retrieves relevant source code, analyzes dependencies, generates a candidate patch and executes the repository's tests.
 
-    return price + discount
-```
+![Agent execution workflow](docs/images/agent-workflow.png)
 
-### Expected repair
+### 3. Review the verified patch
+
+The system identifies a boundary-condition error in `orders/shipping.py`.
 
 ```diff
--    return price + discount
-+    return price - discount
+ def shipping_fee(subtotal):
+-    if subtotal > 5000:
++    if subtotal >= 5000:
+         return 0
+
+     return 499
 ```
 
-### Expected behavior
+![Verified patch review](docs/images/patch-review.png)
 
-| Price | Discount | Before | After |
-|---:|---:|---:|---:|
-| 100 | 10% | 110 | 90 |
-| 200 | 25% | 250 | 150 |
-| 100 | 100% | 200 | 0 |
+### Execution results
 
-The included demo repository contains this reproducible defect,
-along with calculation and input validation tests.
+| Metric | Result |
+|---|---:|
+| Files changed | 1 |
+| Lines added | 1 |
+| Lines removed | 1 |
+| Tests passed | 6/6 |
+| Tokens consumed | 6,219 |
+| Tool calls | 5 |
+| Execution time | 20.6 seconds |
+| Reflection loops | 0 |
+| Docker isolation | Enabled |
+| Final status | **Verified** |
 
-Generate the demo and run the repair pipeline:
+The candidate corrected the reported defect while preserving the existing discount validation and test suite.
 
-```powershell
-python scripts/create_demo_repo.py
-
-repopilot fix --repo ./demo_repo --issue "Fix the incorrect discount calculation while preserving validation and existing tests." --output ./artifacts/discount_fix.patch
-```
-
-A successful execution produces a verified unified diff while
-leaving the original target repository unchanged.
-
----
+This is a recorded demonstration using a controlled multi-file Python project.
 
 ## System Architecture
 
+RepoPilot separates repository analysis, agent orchestration, model inference and isolated execution into independent components.
+
 ```mermaid
 flowchart TD
-
     A[User Issue] --> B{Interface}
 
     B --> C[React Dashboard]
-    B --> D[Command Line]
+    B --> D[CLI]
 
     C --> E[FastAPI Backend]
-    E --> F[Repair Runtime]
-    D --> F
+
+    D --> F[Repair Runtime]
+    E --> F
 
     F --> G[Repository Indexing]
 
     G --> H[AST Parser]
     G --> I[Symbol Graph]
-    G --> J[BM25 Index]
-    G --> K[Vector Index]
+    G --> J[Test Coverage Map]
 
-    H --> L[Repository Context]
-    I --> L
-    J --> L
-    K --> L
+    H --> K[BM25 Index]
+    H --> L[Vector Index]
 
-    L --> M[Planner]
+    K --> M[Hybrid Retrieval]
+    L --> M
+    I --> M
 
-    M --> N[Retriever]
-    N --> O[Navigator]
-    O --> P[Coder]
+    M --> N[LangGraph Orchestrator]
+    J --> N
 
-    P --> Q[Docker Tester]
+    N --> O[Agent Pipeline]
 
-    Q -->|Failed with budget remaining| R[Reflector]
-    R --> P
+    O --> P[LLM Router]
+    O --> Q[Docker Sandbox]
 
-    Q -->|Passed or budget exhausted| S[Verifier]
+    O --> R[Verification]
 
-    S --> T{Verification approved?}
+    R --> S[Candidate Patch]
+    R --> T[Test Report]
 
-    T -->|Yes and tests passed| U[Verified Patch]
-    T -->|No| V[Repair Rejected]
+    E --> U[(SQLite)]
+    U --> V[Execution History]
 
-    E --> W[(SQLite)]
-    W --> X[Execution History]
-    X --> C
+    classDef interface fill:#ede9fe,stroke:#8b5cf6,color:#4c1d95
+    classDef retrieval fill:#cffafe,stroke:#06b6d4,color:#164e63
+    classDef execution fill:#dcfce7,stroke:#22c55e,color:#14532d
+    classDef intelligence fill:#fef3c7,stroke:#f59e0b,color:#78350f
 
-    classDef agent fill:#312e81,stroke:#818cf8,color:#ffffff
-    classDef retrieval fill:#164e63,stroke:#22d3ee,color:#ffffff
-    classDef success fill:#14532d,stroke:#4ade80,color:#ffffff
-    classDef failure fill:#7f1d1d,stroke:#f87171,color:#ffffff
-
-    class M,N,O,P,Q,R,S agent
-    class H,I,J,K,L retrieval
-    class U success
-    class V failure
+    class C,D,E interface
+    class G,H,I,J,K,L,M retrieval
+    class Q,R,S,T execution
+    class N,O,P intelligence
 ```
 
-The execution graph maintains shared repair state, tracks resource
-consumption and controls transitions between agents.
+[Explore the system architecture →](docs/architecture.md)
 
-The CLI and dashboard use the same underlying repair runtime.
+## Multi-Agent Workflow
 
-[Read the complete architecture documentation →](docs/architecture.md)
+Each agent has a specific responsibility and exchanges information through a shared `AgentState`.
 
----
-
-## Multi-Agent System
-
-RepoPilot combines model-backed agents with deterministic retrieval,
-graph traversal and execution components.
-
-| Agent | Responsibility | Primary output |
+| Agent | Responsibility | Output |
 |---|---|---|
-| Planner | Decomposes the issue into repair tasks | Task graph |
-| Retriever | Searches indexed repository content | Source evidence |
-| Navigator | Analyzes dependencies and affected tests | Expanded evidence and impact set |
-| Coder | Generates evidence-grounded source edits | Candidate patches |
-| Tester | Executes impacted tests and the full suite | Test report |
-| Reflector | Diagnoses unsuccessful repair attempts | Corrective feedback |
-| Verifier | Evaluates patch integrity and test results | Verification verdict |
+| **Planner** | Interpret the issue and decompose repair tasks | Repair plan |
+| **Retriever** | Search the indexed repository | Source evidence |
+| **Navigator** | Analyze dependencies and identify affected tests | Expanded evidence and impact set |
+| **Coder** | Generate evidence-grounded modifications | Candidate patches |
+| **Tester** | Execute candidate changes in Docker | Test report |
+| **Reflector** | Diagnose unsuccessful repair attempts | Corrective feedback |
+| **Verifier** | Validate patch integrity and correctness | Verification verdict |
 
-The Planner, Coder, Reflector and Verifier use model inference.
-The Retriever, Navigator and Tester primarily perform deterministic
-operations.
+```mermaid
+flowchart TD
+    A[Issue Description] --> B[Planner]
+    B --> C[Retriever]
+    C --> D[Navigator]
+    D --> E[Coder]
+    E --> F[Tester]
 
-### Shared execution state
+    F --> G{Tests passed?}
 
-Agents communicate through a structured `AgentState`.
+    G -->|Yes| H[Verifier]
+    G -->|No| I{Retry available?}
 
-| State field | Purpose |
-|---|---|
-| `task_input` | Original issue description |
-| `task_graph` | Planned repair tasks |
-| `collected_evidence` | Retrieved source code |
-| `impact_set` | Potentially affected tests |
-| `draft_patches` | Generated candidate changes |
-| `current_test_report` | Latest execution results |
-| `reflection_notes` | Feedback from failed attempts |
-| `verification_verdict` | Repair acceptance decision |
-| `tokens_used` | Token consumption |
-| `cost_usd` | Estimated inference cost |
+    I -->|Yes| J[Reflector]
+    J --> E
 
-[Explore agent implementation and algorithms →](docs/agents.md)
+    I -->|No| H
 
----
+    H --> K{Approved?}
+
+    K -->|Yes| L[Verified Patch]
+    K -->|No| M[Rejected Candidate]
+
+    classDef agent fill:#ede9fe,stroke:#8b5cf6,color:#4c1d95
+    classDef success fill:#dcfce7,stroke:#22c55e,color:#14532d
+    classDef failure fill:#fee2e2,stroke:#ef4444,color:#7f1d1d
+    classDef decision fill:#fef3c7,stroke:#f59e0b,color:#78350f
+
+    class B,C,D,E,F,H,J agent
+    class L success
+    class M failure
+    class G,I,K decision
+```
+
+The Planner, Coder, Reflector and Verifier use LLM inference. Retrieval, graph navigation and test execution primarily use deterministic operations.
+
+Execution budgets limit token consumption, model costs, tool calls and reflection iterations.
+
+[Explore agent responsibilities and implementation →](docs/agents.md)
 
 ## Repository Intelligence
 
-### 1. AST-Based Code Understanding
+RepoPilot uses retrieval-augmented generation (RAG) to select relevant source evidence from the target repository.
 
-RepoPilot uses Python's Abstract Syntax Tree to extract structured
-information from source files.
+### Retrieval pipeline
 
-The indexing pipeline identifies:
+```mermaid
+flowchart LR
+    A[Source Code] --> B[AST Parsing]
+    B --> C[Code Chunks]
 
-- Functions and methods.
-- Classes and inheritance relationships.
-- Import dependencies.
-- Function calls.
-- Source locations.
-- Code chunks and symbol identifiers.
+    C --> D[BM25]
+    C --> E[Vector Search]
 
-This information supports repository search, dependency navigation
-and evidence-grounded patch generation.
+    D --> F[Rank Fusion]
+    E --> F
 
-[Parser implementation](src/repopilot/indexing/parser.py)
+    F --> G[Graph Expansion]
+    G --> H[Reranking]
+    H --> I[Source Evidence]
+```
 
-### 2. Hybrid Code Retrieval
+### Core techniques
 
-The retrieval pipeline combines two complementary search methods.
-
-| Method | Purpose |
+| Technique | Purpose |
 |---|---|
-| BM25 | Matches identifiers, function names and distinctive source tokens |
-| Vector search | Measures similarity between normalized code representations |
+| AST parsing | Extract functions, classes, imports and source locations |
+| Code chunking | Create searchable source units with line references |
+| BM25 | Retrieve exact identifiers and relevant terminology |
+| Vector similarity | Compare numerical representations of source chunks |
+| Reciprocal Rank Fusion | Combine independent retrieval rankings |
+| Symbol graphs | Discover related definitions and dependencies |
+| Reranking | Prioritize candidates using code-specific relevance signals |
+| Test impact analysis | Identify potentially affected tests |
 
-The default runtime uses feature hashing for local vector generation.
+The standard runtime uses lightweight feature-hashing embeddings. The indexing layer also supports an optional learned embedding backend.
 
-Results are combined using weighted reciprocal rank fusion.
+Retrieved evidence retains file paths, chunk identifiers and source line ranges, allowing the Coder to generate traceable modifications.
 
-$$
-RRF(d) = \sum_{i=1}^{n}
-\frac{w_i}{k + rank_i(d)}
-$$
+[Explore retrieval algorithms and indexing →](docs/retrieval.md)
 
-Where:
+## Patch Generation and Verification
 
-- $d$ represents a candidate code chunk.
-- $w_i$ represents the retrieval method's weight.
-- $k$ represents the fusion constant.
-- $rank_i(d)$ represents the candidate's position in a ranked list.
+RepoPilot generates structured edits referencing retrieved source locations.
 
-The fused candidates are subsequently expanded through repository
-graph relationships.
-
-[Hybrid retrieval implementation](src/repopilot/retrieval/hybrid.py)
-
-### 3. Dependency Navigation
-
-The Navigator uses repository relationships to identify related
-implementations and potentially affected tests.
-
-Candidate ranking considers:
-
-- Symbol-name relevance.
-- Source-path overlap.
-- Content similarity.
-- Graph traversal distance.
-- Existing retrieval scores.
-
-[Navigator implementation](src/repopilot/agents/navigator.py)
-
-### 4. Context Selection
-
-Before requesting a repair, the Coder performs an additional
-evidence-selection stage.
-
-This stage includes:
-
-- Explicit file and line reference prioritization.
-- Production source prioritization.
-- Reduced priority for bundled dependencies.
-- Duplicate evidence removal.
-- Test-context limits.
-- Source line numbering.
-- Prompt-size constraints.
-
-These controls help concentrate the model's available context
-on relevant implementation details.
-
-[Repository indexing documentation →](docs/indexing.md)
-
----
-
-## Evidence-Grounded Patch Generation
-
-RepoPilot generates structured source edits tied to retrieved evidence.
-
-Example model output:
+For example:
 
 ```json
 {
   "edits": [
     {
-      "chunk_id": "calc.py:1-2",
+      "chunk_id": "orders/shipping.py:1-5",
       "start_line": 2,
       "end_line": 2,
       "replacement_lines": [
-        "    return a + b"
+        "    if subtotal >= 5000:"
       ]
     }
   ]
 }
 ```
 
-The patch generation engine validates the proposed edits before
-constructing a unified diff.
+The application validates the edit ranges and constructs a unified diff.
 
-Validation includes:
+Candidate patches then undergo multiple verification stages.
 
-- Evidence chunk existence.
-- Source path consistency.
-- Original line-range validation.
-- Overlapping edit detection.
-- Base commit consistency.
-- Python syntax validation.
-- Detection of newly introduced unreachable statements.
-- Indentation-related control-flow checks.
+- Source citation and line-range validation
+- Overlapping edit detection
+- Patch applicability checks
+- Python syntax validation
+- Temporary workspace execution
+- Impacted and full-suite testing
+- Docker isolation checks
+- LLM-assisted correctness review
 
-Candidate generation can return an empty edit list when the
-available evidence does not justify a repair.
+A verified candidate is made available for inspection and download.
 
-[Coder implementation](src/repopilot/agents/coder.py)
+RepoPilot does not automatically commit, merge or deploy generated changes.
 
----
+## Evaluation Results
 
-## Adaptive Model Routing
+RepoPilot is evaluated across repository retrieval, controlled software defects and real-world open-source issues.
 
-RepoPilot uses a two-tier inference strategy to manage model
-capability and resource consumption.
-
-| Tier | Model | Role |
-|---|---|---|
-| Primary | `openai/gpt-oss-20b` | Initial inference |
-| Strong | `openai/gpt-oss-120b` | Escalation and complex repair attempts |
-
-The router supports escalation based on:
-
-- Empty model responses.
-- Invalid JSON.
-- Failed structured-output validation.
-- Low confidence.
-- Provider exceptions.
-- Reflection loop progression.
-
-Execution budgets constrain token consumption, estimated cost,
-tool calls and repair iterations.
-
-| Budget | Configured value |
-|---|---:|
-| Maximum tokens | 100,000 |
-| Estimated cost threshold | $1.00 |
-| Tool call limit | 30 |
-| Reflection loop limit | 3 |
-
-Limits are checked at execution boundaries.
-
-[Model router](src/repopilot/llm/router.py) ·
-[Routing configuration](configs/routing.yaml) ·
-[Budget configuration](configs/budget.yaml)
-
----
-
-## Sandboxed Execution and Verification
-
-Generated changes are applied to temporary repository copies.
-
-The Tester executes impacted tests first, followed by the full test
-suite when applicable.
-
-```mermaid
-flowchart TD
-    A[Candidate Patch] --> B[Temporary Workspace]
-    B --> C[Apply Unified Diff]
-    C --> D[Docker Execution]
-    D --> E{Impacted Tests Pass?}
-
-    E -->|Yes or unavailable| F[Full Test Suite]
-    E -->|No| G[Failure Report]
-
-    F --> H{Full Suite Passes?}
-
-    H -->|No| G
-    H -->|Yes| I[Verification Checks]
-
-    G --> J{Retry Budget Available?}
-    J -->|Yes| K[Reflection]
-    K --> L[Revised Candidate]
-    L --> B
-
-    J -->|No| M[Reject Repair]
-
-    I --> N{Approved?}
-    N -->|Yes| O[Verified Patch]
-    N -->|No| M
-```
-
-### Execution controls
-
-- Docker-based test execution.
-- Network isolation.
-- Resource limits.
-- Temporary workspaces.
-- Execution timeouts.
-- Configurable filesystem restrictions.
-- Bounded repair iterations.
-
-### Verification requirements
-
-The standard repair runtime requires:
-
-- A non-empty candidate patch.
-- Successful full-suite execution.
-- A non-empty test report.
-- Required test coverage.
-- Network isolation.
-- Valid patch structure.
-- Successful executable checks.
-- An approved verification verdict.
-
-The system withholds the final diff when the required checks fail.
-
-[Sandbox implementation](src/repopilot/sandbox/runner.py) ·
-[Verifier implementation](src/repopilot/agents/verifier.py)
-
----
-
-## Evaluation and Results
-
-RepoPilot has been evaluated across four complementary categories:
-
-1. Automated software testing.
-2. Repository retrieval evaluation.
-3. Controlled synthetic repair.
-4. Real-world issue resolution using SWE-bench Lite.
-
-### Evaluation Summary
-
-| Metric | Result |
-|---|---:|
-| Automated software tests | **249 passed** |
-| Synthetic repair success | **5/5** |
-| Observed synthetic regressions | **0/5** |
-| Average synthetic repair time | **16.99 seconds** |
-| Development issue resolution | **3/8 — 37.5%** |
-| Held-out issue resolution | **3/12 — 25%** |
-| Combined selected issue resolution | **6/20 — 30%** |
-| Successful submitted V3 patches | **6/8 — 75%** |
+![Benchmark results](docs/images/benchmarks.png)
 
 ### SWE-bench Lite
 
-Candidate patches were evaluated using the official SWE-bench harness.
+Candidate patches were evaluated using the official SWE-bench evaluation harness.
 
-The experiment covers 20 selected issues across development and
-held-out evaluation groups.
-
-| Evaluation | Tasks | Patches | Resolved | Resolution |
+| Experiment | Attempted | Submitted | Resolved | Resolution rate |
 |---|---:|---:|---:|---:|
-| V1 development | 8 | 5 | 1 | 12.5% |
-| V2 development | 8 | 4 | 2 | 25.0% |
-| V3 development | 8 | 5 | 3 | 37.5% |
-| V3 held-out | 12 | 3 | 3 | 25.0% |
-| V3 combined | 20 | 8 | 6 | 30.0% |
+| V1 Development | 8 | 5 | 1 | 12.5% |
+| V2 Development | 8 | 4 | 2 | 25.0% |
+| V3 Development | 8 | 5 | 3 | 37.5% |
+| **V3 Held-out** | **12** | **3** | **3** | **25.0%** |
 
-Development-subset resolution improved from 12.5% to 37.5%
-across three engineering iterations.
+The development experiments reused the same eight issues to evaluate changes to retrieval, context selection and patch generation.
 
-The held-out evaluation resolved three previously unseen issues.
-All three submitted held-out patches passed official evaluation.
+The held-out evaluation used twelve additional issues selected from locally available repositories using a fixed random seed.
 
-Issues without generated patches count as unresolved.
+All three submitted held-out patches passed the official harness. The remaining nine tasks produced no submitted patch and were counted as unresolved.
 
-#### Successfully resolved issues
+Across both V3 groups, RepoPilot resolved six of twenty distinct issues.
 
-| Repository | Instance | Evaluation |
+> **Evaluation scope**
+>
+> These results cover selected subsets of the 300-instance SWE-bench Lite test split. They are not a full SWE-bench leaderboard result. The held-out sample contains nine Django issues, which limits generalization across repositories.
+
+### Successfully resolved open-source issues
+
+| Repository | Instance | Issue |
 |---|---|---|
-| Django | `django__django-11179` | Development |
-| Scikit-learn | `scikit-learn__scikit-learn-13439` | Development |
-| SymPy | `sympy__sympy-14774` | Development |
-| Django | `django__django-13230` | Held-out |
-| Django | `django__django-13447` | Held-out |
-| Django | `django__django-13660` | Held-out |
+| Django | `django__django-11179` | Primary key handling after object deletion |
+| Scikit-learn | `scikit-learn__scikit-learn-13439` | Pipeline length support |
+| SymPy | `sympy__sympy-14774` | LaTeX printing of inverse trigonometric functions |
+| Django | `django__django-13660` | Shell command execution |
+| Django | `django__django-13447` | Admin application list context |
+| Django | `django__django-13230` | Syndication item comments |
 
-#### Evaluation scope
+<details>
+<summary><strong>View SWE-bench repair history</strong></summary>
 
-These results cover selected tasks from SWE-bench Lite.
-They do not represent a full-dataset benchmark score.
+<br>
 
-The eight development issues informed implementation improvements.
-The twelve held-out issues were evaluated after freezing V3.
+![SWE-bench repair history](docs/images/swebench-history.png)
 
-Nine of the twelve held-out issues came from Django, limiting
-cross-repository generalization.
+The dashboard provides expandable benchmark entries containing issue descriptions, recorded outcomes, generated patches and available execution metrics.
 
-The independent prediction workflow uses repository indexing,
-planning, retrieval, context expansion and patch generation.
-External grading is performed by the official SWE-bench harness.
+</details>
 
-The full interactive reflection workflow is evaluated separately.
+### Retrieval performance
 
-### Retrieval Evaluation
-
-Four retrieval configurations were evaluated on nine selected tasks.
+File-level retrieval was evaluated on nine selected SWE-bench Lite tasks.
 
 | Configuration | Recall@5 | Recall@10 |
 |---|---:|---:|
-| BM25 | **100.0%** | **100.0%** |
+| BM25 only | **100.0%** | **100.0%** |
 | Vector only | 66.7% | 88.9% |
 | Hybrid rerank | 88.9% | 88.9% |
 | Full Navigator | 77.8% | 77.8% |
 
-BM25 achieved the highest file-level recall on this sample.
+BM25 achieved the highest file recall on this sample. The results highlight the importance of exact identifier matching and the need to evaluate retrieval strategies independently.
 
-The evaluation also identified cases where relevant files were
-retrieved but the required implementation lines were excluded
-during context selection.
+### Synthetic repair benchmark
 
-### Synthetic Repair Benchmark
+Five controlled Python repositories were evaluated using visible and hidden tests.
 
-| Task | Result | Execution time |
-|---|---|---:|
-| Percentage calculation | Resolved | 19.77s |
-| Maximum selection | Resolved | 15.72s |
-| Palindrome detection | Resolved | 15.90s |
-| Average precision | Resolved | 17.09s |
-| Shipping boundary | Resolved | 16.46s |
+| Metric | Result |
+|---|---:|
+| Tasks attempted | 5 |
+| Tasks resolved | 5 |
+| Resolution rate | 100% |
+| Observed regressions | 0 |
+| Average CLI execution time | 16.99s |
 
-All five controlled defects were resolved with no observed regressions.
+The synthetic benchmark includes arithmetic errors, incorrect selection logic, precision issues and boundary-condition defects.
 
-### Feedback-Assisted Repair
+### Software validation
 
-A separate Flask repair experiment evaluated the reflection mechanism
-using failure information from an earlier official evaluation.
-
-The revised candidate successfully resolved the issue.
-
-This experiment is excluded from the development and held-out
-resolution metrics because external evaluation feedback informed
-the retry.
-
-### Evaluation Artifacts
-
-| Artifact | Description |
+| Check | Recorded result |
 |---|---|
-| [Evaluation report](eval/reports/benchmark_summary.md) | Methodology, results and limitations |
-| [Retrieval results](eval/reports/results.md) | Retrieval configuration comparison |
-| [Synthetic results](eval/reports/repair_results.json) | Individual repair outcomes |
-| [V2 evaluation](eval/reports/swebench/repopilot-v2.json) | Official V2 results |
-| [V3 evaluation](eval/reports/swebench/repopilot-v3.json) | Official development results |
-| [Held-out evaluation](eval/reports/swebench/repopilot-unseen-v3.json) | Official unseen-task results |
-| [Held-out task list](eval/unseen_v3.txt) | Fixed evaluation selection |
+| Automated backend tests | 253 passed |
+| Frontend production build | Passed |
+| Frontend lint | 0 errors, 0 warnings |
+| Live calculator demonstration | 7/7 tests passed |
+| Live order system demonstration | 6/6 tests passed |
 
----
+Automated implementation tests, synthetic repairs and SWE-bench results measure different aspects of the system.
 
-## Web Dashboard
-
-The React dashboard provides an interface for managing and
-inspecting repository repair jobs.
-
-| Feature | Description |
-|---|---|
-| Dashboard | Repair statistics and execution summaries |
-| New Repair | Repository selection and issue submission |
-| Agent Workflow | Interactive visualization of agent execution |
-| Live Monitoring | Real-time updates through Server-Sent Events |
-| Patch Review | Syntax-highlighted unified diff inspection |
-| Repair History | Persistent execution records |
-| Benchmarks | Retrieval and repair evaluation results |
-| Settings | System configuration and status |
-| Theme Support | Light, dark and system appearance |
-
-The dashboard communicates with FastAPI and stores repair history
-using SQLite.
-
----
+[Read the complete evaluation methodology and failure analysis →](docs/evaluation.md)
 
 ## Technology Stack
 
-| Layer | Technologies |
+| Category | Technologies |
 |---|---|
 | Programming languages | Python, TypeScript |
-| AI orchestration | LangGraph |
-| LLM inference | Groq, GPT-OSS |
-| Code analysis | Python AST, symbol graphs |
-| Retrieval | BM25, feature hashing, cosine similarity, RRF |
-| Backend | FastAPI, Pydantic, SQLAlchemy |
-| Frontend | React, TypeScript, Vite, Tailwind CSS |
-| Visualization | React Flow, Recharts |
-| Code inspection | Monaco Editor |
-| Persistence | SQLite |
-| Live communication | Server-Sent Events |
-| Tool integration | Model Context Protocol |
-| Execution | Docker |
-| Testing | Pytest |
-| Evaluation | SWE-bench Lite |
-| Continuous integration | GitHub Actions |
-
----
+| Agent orchestration | LangGraph |
+| LLM inference | Groq, GPT-OSS models |
+| Model integration | OpenAI-compatible client, configurable routing |
+| Repository analysis | Python AST, symbol dependency graphs |
+| Information retrieval | BM25, vector similarity, Reciprocal Rank Fusion |
+| Data processing | NumPy, Pydantic |
+| Backend | FastAPI, Uvicorn |
+| Database | SQLite, SQLAlchemy |
+| Frontend | React 19, TypeScript, Vite |
+| UI and visualization | Tailwind CSS, React Flow, Recharts, Monaco Editor |
+| Isolated execution | Docker |
+| Testing and evaluation | pytest, SWE-bench Lite |
 
 ## Quick Start
 
 ### Prerequisites
 
-- Python 3.14 recommended.
-- Node.js 24.
-- Git.
-- Docker with Linux container support.
-- Groq API key for live inference.
+- Python 3.10 or later
+- Git
+- Docker
+- Node.js and npm
+- Groq API key
+
+The following commands use Windows PowerShell.
 
 ### 1. Clone the repository
 
@@ -649,47 +433,43 @@ git clone https://github.com/yogeshsikhwal77/RepoPilot.git
 cd RepoPilot
 ```
 
-### 2. Install backend dependencies
+### 2. Install dependencies
 
 ```powershell
 python -m venv .venv
 
 .\.venv\Scripts\Activate.ps1
 
+python -m pip install --upgrade pip
+
 python -m pip install -e ".[dev,eval]"
 ```
 
-### 3. Configure environment variables
+### 3. Configure the environment
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
-Update `.env`:
+Update `.env` with your API credentials.
 
-```env
+```dotenv
 LLM_PROVIDER=groq
 REPOPILOT_PROFILE=groq_free
-GROQ_API_KEY=your_groq_api_key
+GROQ_API_KEY=your_actual_api_key
 ```
 
-Keep API credentials outside version control.
+Obtain an API key from the [Groq Console](https://console.groq.com/keys).
 
 ### 4. Build the Docker sandbox
 
+Start Docker Desktop and run:
+
 ```powershell
 docker build -t repopilot-runner:latest -f docker/Dockerfile.runner .
-
-python scripts/test_docker_sandbox.py
 ```
 
-### 5. Create the demo repository
-
-```powershell
-python scripts/create_demo_repo.py
-```
-
-### 6. Build the frontend
+### 5. Build the frontend
 
 ```powershell
 cd frontend
@@ -701,240 +481,183 @@ npm run build
 cd ..
 ```
 
-### 7. Start the application
+### 6. Launch RepoPilot
 
 ```powershell
+python scripts/create_demo_repo.py
+
 python -m uvicorn repopilot.api.main:app --host 127.0.0.1 --port 8000
 ```
 
-| Service | Address |
+Open the dashboard at [http://127.0.0.1:8000](http://127.0.0.1:8000).
+
+| Interface | Address |
 |---|---|
 | Dashboard | http://127.0.0.1:8000 |
+| Repair history | http://127.0.0.1:8000/history |
+| Benchmarks | http://127.0.0.1:8000/benchmarks |
 | API documentation | http://127.0.0.1:8000/docs |
-| Health check | http://127.0.0.1:8000/api/health |
-| Benchmark API | http://127.0.0.1:8000/api/benchmarks |
 
-[Read the complete installation and usage guide →](docs/usage.md)
-
----
+[Full installation and troubleshooting guide →](docs/setup.md)
 
 ## Command-Line Usage
 
-The CLI supports repair generation independently of the dashboard.
+Run a repair directly from the terminal.
 
 ```powershell
-repopilot fix --repo ./demo_repo --issue "Fix the incorrect discount calculation. Preserve existing validation and tests." --output ./artifacts/discount_fix.patch
+repopilot fix --repo ./demo_repo --issue "Fix the incorrect discount calculation while preserving existing validation and tests." --output ./artifacts/discount_fix.patch
 ```
 
-### Arguments
+The example repository contains an incorrect discount calculation.
 
-| Argument | Description |
-|---|---|
-| `--repo` | Local Python repository |
-| `--issue` | Issue description |
-| `--output` | Optional destination for a verified patch |
+```diff
+-    return price + discount
++    return price - discount
+```
 
-The output file must be outside the target repository and must
-not already exist.
+A successful repair produces a verified candidate patch that can be reviewed before application.
 
-### Review generated changes
+View available options:
 
 ```powershell
-Get-Content ./artifacts/discount_fix.patch
+repopilot fix --help
 ```
 
-Check patch applicability before applying it:
-
-```powershell
-git -C ./demo_repo apply --check ../artifacts/discount_fix.patch
-```
-
----
+[Read the complete usage guide →](docs/usage.md)
 
 ## Project Structure
 
 ```text
 RepoPilot/
-├── .github/
-│   └── workflows/          # Continuous integration
-├── configs/                # Agent, retrieval and routing settings
-├── docker/                 # Sandbox image definition
-├── docs/                   # Technical documentation
-├── eval/
-│   ├── baselines/          # Evaluation baselines
-│   ├── datasets/           # Task definitions
-│   └── reports/            # Published benchmark results
-├── frontend/
-│   └── src/
-│       ├── api/            # Backend communication
-│       ├── components/     # Dashboard and workflow components
-│       ├── pages/          # Benchmark and settings views
-│       └── types/          # TypeScript contracts
-├── scripts/                # Demo and validation scripts
+├── configs/                 # Model routing and retrieval configuration
+├── docker/                  # Sandbox image configuration
+├── docs/                    # Technical documentation and screenshots
+├── eval/                    # Evaluation pipelines and benchmark reports
+├── frontend/                # React and TypeScript dashboard
+├── scripts/                 # Setup and development utilities
 ├── src/
 │   └── repopilot/
-│       ├── agents/         # Seven specialized agents
-│       ├── api/            # FastAPI application and services
-│       ├── indexing/       # AST, BM25 and vector indexes
-│       ├── llm/            # Model clients, prompts and routing
-│       ├── mcp/            # Tool integration
-│       ├── orchestrator/   # Agent state and execution graph
-│       ├── retrieval/      # Hybrid retrieval and graph expansion
-│       ├── sandbox/        # Isolated test execution
-│       ├── cli.py          # Command-line interface
-│       └── runtime.py      # Runtime construction
-├── tests/                  # Unit and integration tests
-├── .env.example
-├── pyproject.toml
-├── requirements.txt
+│       ├── agents/          # Seven specialized repair agents
+│       ├── api/             # FastAPI routes and background workers
+│       ├── indexing/        # AST parsing and repository indexes
+│       ├── llm/             # Model providers, routing and prompts
+│       ├── mcp/             # Tool integration modules
+│       ├── orchestrator/    # LangGraph workflow and shared state
+│       ├── retrieval/       # Search, ranking and context expansion
+│       ├── sandbox/         # Docker execution and resource limits
+│       ├── cli.py           # Command-line interface
+│       └── runtime.py       # Repair runtime initialization
+├── tests/                   # Automated test suite
+├── .env.example             # Environment variable template
+├── pyproject.toml           # Python project configuration
+├── CONTRIBUTING.md
 └── README.md
 ```
-
----
-
-## Testing
-
-### Automated test suite
-
-```powershell
-python -m pytest tests -q
-```
-
-Recorded validation result:
-
-```text
-249 passed
-```
-
-### Sandbox validation
-
-```powershell
-python scripts/test_docker_sandbox.py
-```
-
-### Live inference validation
-
-```powershell
-python scripts/test_live_llm.py
-```
-
-### Frontend validation
-
-```powershell
-cd frontend
-
-npm ci
-npm run lint
-npm run build
-```
-
-### Continuous integration
-
-GitHub Actions validates:
-
-- Python dependency installation.
-- Dependency consistency.
-- Backend unit and integration tests.
-- Frontend dependency installation.
-- Frontend linting.
-- Production build.
-- Frontend dependency audit.
-
-[View CI workflow](.github/workflows/ci.yml)
-
----
-
-## Engineering Decisions
-
-| Decision | Motivation |
-|---|---|
-| Hybrid retrieval | Combine identifier matching with vector-based source similarity |
-| Symbol graphs | Capture relationships across functions, classes and files |
-| Structured edits | Support deterministic patch construction and validation |
-| Explicit source numbering | Reduce incorrect line-range selection |
-| Adaptive model routing | Escalate difficult requests while controlling inference usage |
-| Docker isolation | Reduce the risks of executing repository tests |
-| Bounded reflection | Prevent uncontrolled repair iterations |
-| Full-suite verification | Detect regressions beyond initially affected tests |
-| SQLite persistence | Support lightweight local execution history |
-| Server-Sent Events | Stream agent progress through a simple HTTP interface |
-| Held-out evaluation | Measure performance on issues excluded from development |
-
----
-
-## Known Limitations
-
-- Repository analysis primarily supports Python.
-- Retrieval can miss relevant implementations in large codebases.
-- Context selection can exclude important source lines.
-- Generated patches may contain semantic errors despite passing
-  syntax validation.
-- Complex multi-file repairs remain challenging.
-- Live inference depends on provider availability and rate limits.
-- Target repositories may require customized sandbox dependencies.
-- Current real-world evaluation covers a small, selected dataset.
-- The dashboard is intended for local, single-user operation.
-- Repository tests cannot establish correctness for every possible
-  input or execution path.
-
-The held-out evaluation identified candidate generation and
-implementation localization as important areas for further research.
-
----
-
-## Security and Privacy
-
-RepoPilot processes source code and executes generated changes
-against repository tests.
-
-- Repository evidence may be transmitted to the configured LLM provider.
-- API credentials must remain outside version control.
-- Repository tests execute in isolated Docker environments during
-  standard repair operation.
-- Generated patches should be reviewed before integration.
-- Docker isolation reduces execution risk without eliminating it.
-- Public deployment requires additional authentication, authorization
-  and infrastructure hardening.
-
-Use repositories that you are authorized to analyze and share
-with the configured inference provider.
-
----
 
 ## Documentation
 
 | Document | Contents |
 |---|---|
-| [Installation and Usage](docs/usage.md) | Installation, configuration, CLI, dashboard and troubleshooting |
-| [System Architecture](docs/architecture.md) | Runtime architecture, state management and repair lifecycle |
-| [Agent Internals](docs/agents.md) | Agent responsibilities, algorithms, model routing and evidence selection |
-| [Repository Indexing](docs/indexing.md) | AST parsing, BM25, embeddings, symbol graphs and coverage mapping |
-| [Evaluation Report](eval/reports/benchmark_summary.md) | Benchmark methodology, experiments, results and limitations |
+| [System Architecture](docs/architecture.md) | System components, execution flow and design decisions |
+| [Agent System](docs/agents.md) | Seven agents, responsibilities and orchestration |
+| [Retrieval and Indexing](docs/retrieval.md) | AST parsing, BM25, vector retrieval, rank fusion and graph navigation |
+| [Installation and Configuration](docs/setup.md) | Dependencies, model configuration, Docker and troubleshooting |
+| [Usage Guide](docs/usage.md) | CLI, dashboard, API and practical repair walkthrough |
+| [Evaluation and Results](docs/evaluation.md) | Benchmark methodology, experimental results and failure analysis |
+| [Contributing](CONTRIBUTING.md) | Development workflow and contribution guidelines |
 
----
+## Testing
+
+Run the automated backend test suite:
+
+```powershell
+python -m pytest tests -q
+```
+
+Validate the frontend:
+
+```powershell
+cd frontend
+
+npm run lint
+
+npm run build
+```
+
+### Evaluation artifacts
+
+- [Retrieval benchmark results](eval/reports/results.md)
+- [Synthetic repair results](eval/reports/repair_results.json)
+- [SWE-bench evaluation summary](eval/reports/benchmark_summary.md)
+- [V2 development report](eval/reports/swebench/repopilot-v2.json)
+- [V3 development report](eval/reports/swebench/repopilot-v3.json)
+- [V3 held-out report](eval/reports/swebench/repopilot-unseen-v3.json)
+
+## Limitations
+
+RepoPilot is an experimental software repair system with several current limitations.
+
+- Repository analysis primarily targets Python projects.
+- Static dependency analysis may miss dynamic relationships.
+- The default hashing-based vector representation has limited semantic understanding.
+- Large repositories can introduce irrelevant evidence or incomplete model context.
+- Generated patches depend on the available source evidence and model behavior.
+- Docker execution requires compatible project dependencies.
+- Passing tests and technical verification cannot guarantee correctness for every possible input.
+- Current SWE-bench results cover a limited evaluation sample.
+
+The largest observed failure category in the V3 evaluation was missing candidate patches. Twelve of twenty attempted issues produced no submitted patch, highlighting opportunities to improve context selection and edit generation.
+
+## Security and Privacy
+
+RepoPilot is designed for local development and experimentation.
+
+- Candidate patches are tested in temporary repository copies.
+- Live repair workflows require Docker-isolated testing.
+- The original source repository remains unchanged during candidate evaluation.
+- Generated patches require manual review before application.
+- API credentials should remain in local environment files.
+
+Selected source code and issue descriptions are transmitted to the configured LLM provider. Use repositories you are authorized to process and review their contents for sensitive information.
 
 ## Future Work
 
-- Improve function-level source localization.
-- Investigate retrieval recovery when initial evidence is insufficient.
-- Improve complex multi-file repair.
-- Expand independent benchmark coverage.
-- Strengthen semantic patch validation.
-- Evaluate additional embedding and reranking strategies.
-- Extend repository analysis to additional programming languages.
+- Improve source retrieval and final context selection.
+- Evaluate learned code embeddings.
+- Increase successful patch generation across complex repositories.
+- Expand evaluation to larger and more diverse SWE-bench subsets.
+- Reduce unnecessary token consumption.
+- Improve support for multi-file and dependency-heavy repairs.
 
----
+## Contributing
+
+Contributions, bug reports and technical feedback are welcome.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup, testing requirements and contribution guidelines.
+
+## Acknowledgements
+
+RepoPilot builds on several open-source projects and research efforts.
+
+- [LangGraph](https://github.com/langchain-ai/langgraph) — Agent orchestration
+- [SWE-bench](https://github.com/SWE-bench/SWE-bench) — Software engineering evaluation
+- [FastAPI](https://github.com/fastapi/fastapi) — Backend API
+- [React Flow](https://github.com/xyflow/xyflow) — Interactive workflow visualization
+- [Monaco Editor](https://github.com/microsoft/monaco-editor) — Source code and patch inspection
+- [Docker](https://www.docker.com/) — Containerized execution
 
 ## Contributors
 
-RepoPilot was developed collaboratively as an AI engineering project
-exploring automated software repair, repository intelligence and
-agent-based execution.
+RepoPilot was developed collaboratively by two students exploring
+multi-agent AI systems, repository intelligence and automated
+software engineering.
 
-See the [contributor history](https://github.com/yogeshsikhwal77/RepoPilot/graphs/contributors)
-for contributions and the
-[initial development roadmap](docs/initial-roadmap.md)
-for the original project design.
+| Contributor | Key contributions |
+|---|---|
+| [Yogesh Sikhwal](https://github.com/yogeshsikhwal77) | BM25 indexing, embeddings, agent development, LangGraph orchestration, LLM integration, CLI, web application, SWE-bench evaluation and documentation |
+| [Vibhav J](https://github.com/Vibhav-j) | AST parsing, symbol graphs, hybrid retrieval, Retriever agent, agent infrastructure, MCP client, sandbox implementation and evaluation utilities |
+
+[View contribution history](https://github.com/yogeshsikhwal77/RepoPilot/graphs/contributors)
 
 ---
 
@@ -942,6 +665,6 @@ for the original project design.
 
 **RepoPilot**
 
-Repository Intelligence · Multi-Agent Reasoning · Verified Code Repair
+Repository Intelligence · Multi-Agent Reasoning · Automated Software Repair
 
 </div>
