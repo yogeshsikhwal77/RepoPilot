@@ -19,6 +19,7 @@ and verifies repairs through Docker-isolated testing.
 ![Agents](https://img.shields.io/badge/AI%20Agents-7-8B5CF6?style=flat-square)
 ![Evaluation](https://img.shields.io/badge/Evaluation-SWE--bench%20Lite-F59E0B?style=flat-square)
 
+[Technical Documentation (PDF)](docs/RepoPilot_Technical_Documentation.pdf) ·
 [Quick Start](#quick-start) ·
 [Architecture](#system-architecture) ·
 [Demo](#repair-demonstration) ·
@@ -556,15 +557,23 @@ RepoPilot/
 
 ## Documentation
 
+The complete technical documentation covers RepoPilot's architecture,
+multi-agent workflow, retrieval algorithms, implementation,
+repair examples and benchmark results.
+
+**[Read the complete technical documentation (PDF)](docs/RepoPilot_Technical_Documentation.pdf)**
+
+### Detailed Guides
+
 | Document | Contents |
 |---|---|
-| [System Architecture](docs/architecture.md) | System components, execution flow and design decisions |
-| [Agent System](docs/agents.md) | Seven agents, responsibilities and orchestration |
-| [Retrieval and Indexing](docs/retrieval.md) | AST parsing, BM25, vector retrieval, rank fusion and graph navigation |
-| [Installation and Configuration](docs/setup.md) | Dependencies, model configuration, Docker and troubleshooting |
-| [Usage Guide](docs/usage.md) | CLI, dashboard, API and practical repair walkthrough |
-| [Evaluation and Results](docs/evaluation.md) | Benchmark methodology, experimental results and failure analysis |
-| [Contributing](CONTRIBUTING.md) | Development workflow and contribution guidelines |
+| [Architecture](docs/architecture.md) | System architecture and end-to-end execution |
+| [Agents](docs/agents.md) | Seven agents, responsibilities and orchestration |
+| [Retrieval](docs/retrieval.md) | AST parsing, BM25, vector search and graph navigation |
+| [Setup](docs/setup.md) | Installation, configuration and dependencies |
+| [Usage](docs/usage.md) | CLI, dashboard, API and repair walkthrough |
+| [Evaluation](docs/evaluation.md) | Benchmark methodology, results and limitations |
+| [Contributing](CONTRIBUTING.md) | Development and contribution guidelines |
 
 ## Testing
 
