@@ -3,7 +3,7 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException, Query, Request
 from sqlalchemy import func, select
 
-from repopilot.api.models import RepairJob
+from repopilot.api.models import ArchivedRepair, RepairJob
 from repopilot.api.schemas import (
     DashboardStats,
     RepairDetail,
@@ -16,6 +16,7 @@ from repopilot.api.schemas import (
     RepairCreate,
 )
 
+from repopilot.api.services.folders import pick_project, resolve_project
 from repopilot.api.services.repositories import (
     list_repositories,
     resolve_repository,
@@ -38,9 +39,23 @@ def list_repairs(
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     status: RepairStatus | None = None,
+    projects: bool = False,
+    archived: bool | None = None,
+    exclude_demo: bool = False,
 ):
     with request.app.state.session_factory() as session:
         statement = select(RepairJob)
+
+        if archived is not None:
+            is_archived = RepairJob.id.in_(select(ArchivedRepair.job_id))
+            statement = statement.where(is_archived if archived else ~is_archived)
+        if exclude_demo:
+            statement = statement.where(RepairJob.repo_name != "demo_repo")
+        if projects:
+            statement = statement.where(
+                RepairJob.repo_name != "demo_repo",
+                RepairJob.status.in_(("verified", "queued", "running")),
+            )
 
         if status is not None:
             statement = statement.where(
@@ -85,17 +100,42 @@ def get_repair(
         return RepairDetail.model_validate(job)
 
 
+@router.post("/repairs/{job_id}/archive")
+def archive_repair(job_id: UUID, archived: bool, request: Request):
+    origin = request.headers.get("origin")
+    if origin and origin not in {
+        "http://localhost:5173", "http://127.0.0.1:5173",
+        "http://localhost:8000", "http://127.0.0.1:8000",
+    }:
+        raise HTTPException(403, "Origin is not allowed")
+    with request.app.state.session_factory() as session:
+        job = session.get(RepairJob, str(job_id))
+        if job is None:
+            raise HTTPException(404, "Repair job not found")
+        if job.status in {"queued", "running"}:
+            raise HTTPException(409, "Wait until the repair finishes.")
+        marker = session.get(ArchivedRepair, job.id)
+        if archived and marker is None:
+            session.merge(ArchivedRepair(job_id=job.id))
+        elif not archived and marker is not None:
+            session.delete(marker)
+        session.commit()
+    return {"archived": archived}
+
+
 @router.get(
     "/dashboard/stats",
     response_model=DashboardStats,
 )
-def dashboard_stats(request: Request):
+def dashboard_stats(request: Request, exclude_demo: bool = False):
+    # Archiving changes list visibility only, never measured performance.
+    scope = RepairJob.repo_name != "demo_repo" if exclude_demo else True
     with request.app.state.session_factory() as session:
         rows = session.execute(
             select(
                 RepairJob.status,
                 func.count(RepairJob.id),
-            ).group_by(RepairJob.status)
+            ).where(scope).group_by(RepairJob.status)
         ).all()
 
         counts = {
@@ -123,13 +163,14 @@ def dashboard_stats(request: Request):
                     func.sum(RepairJob.tokens_used),
                     0,
                 )
-            )
+            ).where(scope)
         )
 
         average_time = session.scalar(
             select(
                 func.avg(RepairJob.execution_time)
             ).where(
+                scope,
                 RepairJob.status.in_(
                     ["verified", "rejected", "failed"]
                 )
@@ -152,6 +193,11 @@ def dashboard_stats(request: Request):
                 else None
             ),
         )
+
+
+@router.post("/repositories/pick")
+def pick_repository(request: Request):
+    return pick_project(request)
 
 
 @router.get("/repositories")
@@ -182,9 +228,10 @@ def create_repair(
         )
 
     try:
-        repo_path = resolve_repository(
-            payload.repo_name
-        )
+        if payload.folder_token:
+            repo_path = resolve_project(request, payload.folder_token, payload.repo_name)
+        else:
+            repo_path = resolve_repository(payload.repo_name)
 
     except ValueError as exc:
         raise HTTPException(

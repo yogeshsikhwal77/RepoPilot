@@ -159,3 +159,5 @@ eval/reports/repair_results_average.json
 eval/reports/swebench/flask_v1.json
 eval/reports/swebench/flask_v1_results.json
 eval/reports/swebench/flask_v2.json
+
+/workspaces/

@@ -1,6 +1,7 @@
 import { useState } from "react"
 
 import {
+  FolderOpen,
   GitBranch,
   ShieldCheck,
   Sparkles,
@@ -26,6 +27,8 @@ import {
 } from "@/components/ui/dialog"
 
 import {
+  pickFolder,
+  type LocalFolder,
   createRepair,
   getRepositories,
   getApiError,
@@ -42,6 +45,18 @@ export function NewRepair({
 }: Props) {
   const [repo, setRepo] = useState("")
   const [issue, setIssue] = useState("")
+
+  const [folder, setFolder] = useState<LocalFolder | null>(null)
+  const picker = useMutation({
+    mutationFn: pickFolder,
+    onSuccess: (selection) => {
+      if (selection) {
+        setFolder(selection)
+        setRepo("@local/")
+      }
+    },
+    onError: (error) => toast.error(getApiError(error)),
+  })
 
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -68,6 +83,7 @@ export function NewRepair({
 
       setIssue("")
       setRepo("")
+      setFolder(null)
       onOpenChange(false)
 
       navigate(`/repairs/${job.id}`)
@@ -82,19 +98,20 @@ export function NewRepair({
     (item) => item.available,
   ) ?? []
 
-  const selectedRepo =
-    repo || available[0]?.name || ""
+  const selectedRepo = repo
+  const local = selectedRepo === "@local/" ? folder : null
+  const busy = mutation.isPending || picker.isPending
 
   const valid =
-    available.some((item) => item.name === selectedRepo) &&
+    (local || available.some((item) => item.name === selectedRepo)) &&
     issue.trim().length >= 5 &&
-    !mutation.isPending
+    !busy
 
   return (
     <Dialog
       open={open}
       onOpenChange={(value) => {
-        if (!mutation.isPending) {
+        if (!busy) {
           onOpenChange(value)
         }
       }}
@@ -123,7 +140,8 @@ export function NewRepair({
             if (!valid) return
 
             mutation.mutate({
-              repo_name: selectedRepo,
+              repo_name: local?.name ?? selectedRepo,
+              folder_token: local?.token,
               issue: issue.trim(),
             })
           }}
@@ -137,27 +155,35 @@ export function NewRepair({
               Repository
             </label>
 
-            <select
-              id="repository"
-              className="field"
-              value={selectedRepo}
-              onChange={(event) => setRepo(event.target.value)}
-              disabled={repositories.isLoading || mutation.isPending}
-            >
-              {available.length === 0 && (
-                <option value="">
-                  {repositories.isLoading
-                    ? "Loading repositories..."
-                    : "No available repositories"}
-                </option>
-              )}
-
-              {available.map((item) => (
-                <option key={item.name} value={item.name}>
-                  {item.name}
-                </option>
-              ))}
-            </select>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <select
+                id="repository"
+                className="field min-w-0 sm:flex-1"
+                value={selectedRepo}
+                onChange={(event) => setRepo(event.target.value)}
+                disabled={busy}
+              >
+                <option value="">Select a project</option>
+                {folder && <option value="@local/">{folder.name} (local)</option>}
+                {available.filter(item => item.name !== "demo_repo").map(item => (
+                  <option key={item.name} value={item.name}>{item.name}</option>
+                ))}
+                {available.some(item => item.name === "demo_repo") && (
+                  <option value="demo_repo">Demo · demo_repo</option>
+                )}
+              </select>
+              <button type="button" className="secondary-button shrink-0"
+                disabled={busy} onClick={() => picker.mutate()}>
+                {picker.isPending
+                  ? <LoaderCircle className="size-4 animate-spin" />
+                  : <FolderOpen className="size-4" />}
+                {picker.isPending ? "Choosing…" : "Browse folder"}
+              </button>
+            </div>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              {local ? "Local folder selected for 30 minutes. No files are changed."
+                : "Select a workspace or browse for a trusted Python project with pytest tests."}
+            </p>
 
             {repositories.isError && (
               <p className="text-xs text-red-500">
@@ -209,7 +235,7 @@ export function NewRepair({
             <button
               type="button"
               className="secondary-button"
-              disabled={mutation.isPending}
+              disabled={busy}
               onClick={() => onOpenChange(false)}
             >
               Cancel

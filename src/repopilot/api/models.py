@@ -181,3 +181,11 @@ class RepairEvent(Base):
         default=utc_now,
         index=True,
     )
+
+
+class ArchivedRepair(Base):
+    __tablename__ = "archived_repairs"
+
+    job_id: Mapped[str] = mapped_column(
+        ForeignKey("repair_jobs.id", ondelete="CASCADE"), primary_key=True
+    )

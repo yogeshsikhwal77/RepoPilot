@@ -276,7 +276,7 @@ export function Analytics({ repairs, stats }: Props) {
         </div>
 
         <p className="section-description">
-          Distribution across all jobs
+          Outcomes in the selected scope
         </p>
 
         <div className="relative mx-auto mt-2 h-[200px]">

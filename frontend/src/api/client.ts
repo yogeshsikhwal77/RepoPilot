@@ -22,11 +22,20 @@ export async function getHealth(): Promise<Health> {
   return response.data
 }
 
-export async function getStats(): Promise<DashboardStats> {
+export async function getStats(excludeDemo = false): Promise<DashboardStats> {
   const response = await api.get<DashboardStats>(
-    "/dashboard/stats",
+    "/dashboard/stats", { params: { exclude_demo: excludeDemo } },
   )
 
+  return response.data
+}
+
+export type LocalFolder = { name: string, token: string }
+
+export async function pickFolder(): Promise<LocalFolder | null> {
+  const response = await api.post<LocalFolder | null>(
+    "/repositories/pick", {}, { timeout: 130000 },
+  )
   return response.data
 }
 
@@ -42,16 +51,26 @@ export async function getRepairs(
   limit = 100,
   offset = 0,
   status?: RepairStatus,
+  projects = false,
+  archived?: boolean,
+  excludeDemo = false,
 ): Promise<Repair[]> {
   const response = await api.get<Repair[]>("/repairs", {
     params: {
       limit,
       offset,
+      projects,
+      archived,
+      exclude_demo: excludeDemo,
       status,
     },
   })
 
   return response.data
+}
+
+export async function setArchived({ id, archived }: { id: string, archived: boolean }) {
+  await api.post("/repairs/" + id + "/archive", null, { params: { archived } })
 }
 
 export async function getRepair(
