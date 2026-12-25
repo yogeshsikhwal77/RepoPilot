@@ -24,7 +24,7 @@ export function StatCards({ stats }: Props) {
     {
       title: "Total repairs",
       value: formatNumber(stats.total_repairs),
-      description: "All submitted jobs",
+      description: "Submitted jobs",
       icon: GitPullRequest,
       color: "text-violet-600 dark:text-violet-400",
       background: "bg-violet-500/10",

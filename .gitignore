@@ -51,21 +51,23 @@ pip-wheel-metadata/
 .repopilot/
 indexes/
 *.sqlite
+repopilot.db
+repopilot.db-*
 # Cloned repos and SWE-bench working copies
 workspaces/
 repos_cache/
 
 # ==========================================
-# Node.js & React (frontend in web/)
+# Node.js & React (frontend in frontend/)
 # ==========================================
-web/node_modules/
-web/dist/
-web/build/
-web/.vite/
-web/coverage/
-web/.npm/
-web/.eslintcache
-web/dist-ssr/
+frontend/node_modules/
+frontend/dist/
+frontend/build/
+frontend/.vite/
+frontend/coverage/
+frontend/.npm/
+frontend/.eslintcache
+frontend/dist-ssr/
 *.tsbuildinfo
 npm-debug.log*
 yarn-debug.log*
@@ -74,8 +76,8 @@ yarn-error.log*
 # Playwright
 playwright-report/
 test-results/
-web/playwright-report/
-web/test-results/
+frontend/playwright-report/
+frontend/test-results/
 
 # ==========================================
 # Local data & Docker volumes
@@ -126,16 +128,11 @@ Desktop.ini
 # ==========================================
 # Evaluations & sandbox
 # ==========================================
-eval/.repos/
-
-# KEEP in git: eval/cache/ (cached model outputs so anyone can re-check the table)
-# KEEP in git: eval/reports/results.md, ablation_table.md, failure_cases.csv
-# IGNORE only the bulky raw run dumps:
+# Ignore new cache entries and run dumps. Tracked benchmark snapshots remain available.
 eval/reports/raw/
 eval/reports/*.tmp
 eval/reports/*.jsonl
 
-.env
 demo_repo/
 
 eval/.repos/
@@ -147,3 +144,20 @@ eval/predictions/
 artifacts/
 
 eval/logs/
+
+# Benchmark execution logs
+eval/logs_*/
+
+# Generated predictions and backups
+eval/predictions_*/
+
+# Local benchmark archives
+benchmark_*.zip
+
+# Intermediate evaluation reports
+eval/reports/repair_results_average.json
+eval/reports/swebench/flask_v1.json
+eval/reports/swebench/flask_v1_results.json
+eval/reports/swebench/flask_v2.json
+
+/workspaces/

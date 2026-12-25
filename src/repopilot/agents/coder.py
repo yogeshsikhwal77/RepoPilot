@@ -126,6 +126,73 @@ class CoderAgent(BaseAgent):
                 "lines": lines[start - 1:end],
             })
 
+        # Prioritize explicit source locations mentioned in issues.
+        issue = state.task_input
+        
+        for path, source_text in files.items():
+        
+            if path not in issue:
+                continue
+        
+            source_lines = source_text.splitlines()
+        
+            references = re.finditer(
+                rf"\bline\s+(\d+)\s+(?:of|in)\s+`?{re.escape(path)}(?![\w./])"
+                rf"|{re.escape(path)}:(\d+)\b",
+                issue,
+                re.IGNORECASE,
+            )
+        
+            for match in references:
+                line = int(match.group(1) or match.group(2))
+        
+                if not 1 <= line <= len(source_lines):
+                    continue
+        
+                start = max(1, line - 12)
+                end = min(len(source_lines), line + 12)
+        
+                chunk_id = f"{path}:{start}-{end}"
+        
+                if chunk_id in evidence:
+                    continue
+        
+                original = next(
+                    (
+                        ev for ev in evidence.values()
+                        if ev.citation.path == path
+                    ),
+                    None,
+                )
+        
+                if original is None:
+                    continue
+        
+                content = "\n".join(source_lines[start - 1:end])
+        
+                evidence[chunk_id] = Evidence(
+                    chunk_id=chunk_id,
+                    source_type="code",
+                    retrieval="graph",
+                    citation=original.citation.model_copy(
+                        update={
+                            "start_line": start,
+                            "end_line": end,
+                        }
+                    ),
+                    content=content,
+                )
+        
+                context.append({
+                    "chunk_id": chunk_id,
+                    "path": path,
+                    "commit": original.citation.commit,
+                    "start_line": start,
+                    "end_line": end,
+                    "lines": source_lines[start - 1:end],
+                    "explicit_reference": True,
+                })
+
         return evidence, files, context
 
     @staticmethod
@@ -427,6 +494,10 @@ class CoderAgent(BaseAgent):
 
             relevance = 0
 
+            
+            if item.get("explicit_reference", False):
+                relevance += 100
+
             relevance += 8 * len(
                 issue_words & path_words
             )
@@ -489,29 +560,43 @@ class CoderAgent(BaseAgent):
         def priority(item):
             path = PurePosixPath(item["path"].lower())
             parts = set(path.parts)
-
+        
             is_test = (
-                bool({"test", "tests"} & parts)
+                bool({"test", "tests", "testing"} & parts)
                 or path.name.startswith("test_")
                 or path.name.endswith("_test.py")
+                or path.name == "conftest.py"
             )
-
+        
             is_vendor = bool(
+                {"vendor", "_vendor", "vendored", "packages"}
+                & parts
+            )
+        
+            is_example = bool(
                 {
-                    "vendor",
-                    "_vendor",
-                    "vendored",
-                    "packages",
+                    "examples",
+                    "example",
+                    "tutorials",
+                    "docs",
+                    "doc",
+                    "benchmarks",
                 } & parts
             )
-
+        
             if is_test:
                 return 0
-
-            if is_vendor:
+        
+            if is_example:
                 return 1
-
-            return 2
+        
+            if is_vendor:
+                return 2
+        
+            if item.get("explicit_reference", False):
+                return 4
+        
+            return 3
 
 
         ranked = sorted(
@@ -526,10 +611,16 @@ class CoderAgent(BaseAgent):
         selected = []
         used_chars = 0
         seen = set()
+        test_count = 0
+        max_test_chunks = 2
 
         for item in ranked:
             if len(selected) >= max_chunks:
                 break
+
+            is_test_chunk = priority(item) == 0
+            if is_test_chunk and test_count >= max_test_chunks:
+                continue
 
             key = (
                 item["path"],
@@ -560,6 +651,8 @@ class CoderAgent(BaseAgent):
                 continue
 
             selected.append(compact)
+            if is_test_chunk:
+                test_count += 1
             used_chars += size
             seen.add(key)
 
@@ -639,7 +732,19 @@ class CoderAgent(BaseAgent):
                 note[:500]
                 for note in state.reflection_notes[-2:]
             ],
-            "evidence": context,
+            "evidence": [
+                {
+                    **item,
+                    "lines": [
+                        f"{number}: {line}"
+                        for number, line in enumerate(
+                            item["lines"],
+                            start=item["start_line"],
+                        )
+                    ],
+                }
+                for item in context
+            ],
         }
 
         prompt = json.dumps(
@@ -684,7 +789,7 @@ class CoderAgent(BaseAgent):
             validator=valid_edits,
             loop_index=state.loop_count,
             temperature=self.config.temperature,
-            max_tokens=3072,
+            max_tokens=6144,
         )
         print("\n[Coder] Model:", response.model_used)
         print("[Coder] Tier:", response.tier_used)

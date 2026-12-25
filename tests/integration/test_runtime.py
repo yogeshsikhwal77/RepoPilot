@@ -23,16 +23,15 @@ class ScriptedClient:
             self.calls.append("coder")
             self.drafts += 1
 
-            chunk = next(
-                ev for ev in data["evidence"]
+            matches = [
+                (ev, number)
+                for ev in data["evidence"]
                 if ev["path"] == "calc.py"
-                and "    return a - b" in ev["lines"]
-            )
-
-            line = (
-                chunk["start_line"]
-                + chunk["lines"].index("    return a - b")
-            )
+                for number, source in enumerate(ev["lines"], start=ev["start_line"])
+                if source == f"{number}:     return a - b"
+            ]
+            assert matches, "Expected numbered subtraction line in calc.py evidence"
+            chunk, line = matches[0]
 
             response = {
                 "edits": [{

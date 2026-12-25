@@ -1,32 +1,77 @@
-# RepoPilot — Evaluation Report
+# RepoPilot evaluation
 
-## 1. Overview
+**RepoPilot resolved 3 of 12 held-out SWE-bench Lite issues (25%).** It submitted three patches, and all three passed the official harness. The other nine runs returned no edits. The most useful measure here is the fraction of attempted issues resolved, since scoring only submitted patches would hide those nine failures.
 
-RepoPilot is an AI-powered repository repair system that combines
-hybrid retrieval, AST-based code understanding, multi-agent
-orchestration, sandboxed testing and iterative patch generation.
+| Run | Issues attempted | Patches submitted | Issues resolved | Resolution rate |
+|---|---:|---:|---:|---:|
+| V1 development | 8 | 5 | 1 | 12.5% |
+| [V2 development](swebench/repopilot-v2.json) | 8 | 4 | 2 | 25% |
+| [V3 development](swebench/repopilot-v3.json) | 8 | 5 | 3 | 37.5% |
+| [V3 held-out](swebench/repopilot-unseen-v3.json) | 12 | 3 | 3 | 25% |
 
-This report evaluates three capabilities:
+The three development runs reuse the same eight issues. V3 resolved 6 of 20 distinct issues across both groups (30%), including 6 of 8 submitted patches. This combined figure includes cases used during development. The evaluation covers a small subset of the 300-task Lite split.
 
-- Source code retrieval
-- Autonomous repair on synthetic programming tasks
-- Real-world issue resolution using SWE-bench Lite
+## Held-out evaluation
 
-## 2. Evaluation Environment
+We excluded the [nine earlier tasks](../datasets/task_ids.txt), sorted the remaining eligible test instances by ID, and sampled 12 with Python's random seed 42 from repositories available locally. The [saved task list](../unseen_v3.txt) fixes the exact selection. Nine tasks came from Django and one each from Flask, Matplotlib and SymPy. All three resolutions were in Django.
 
-| Component | Configuration |
-|---|---|
-| Development OS | Windows with WSL2 Ubuntu |
-| Application Python | Python 3.14 |
-| Sandbox | Docker |
-| LLM Provider | Groq |
-| Primary model | openai/gpt-oss-20b |
-| Escalation model | openai/gpt-oss-120b |
-| Orchestration | LangGraph |
-| Retrieval | BM25, vector search and hybrid retrieval |
-| External evaluation | Official SWE-bench harness |
+### Independent Results
 
-## 3. Retrieval Evaluation
+| Instance | Patch generated | Resolved |
+|---|---|---|
+| django__django-13660 | Yes | Yes |
+| django__django-11283 | No | No |
+| pallets__flask-5063 | No | No |
+| matplotlib__matplotlib-23964 | No | No |
+| django__django-16910 | No | No |
+| django__django-14580 | No | No |
+| django__django-13447 | Yes | Yes |
+| django__django-13033 | No | No |
+| sympy__sympy-16281 | No | No |
+| django__django-11620 | No | No |
+| django__django-11583 | No | No |
+| django__django-13230 | Yes | Yes |
+
+### Aggregate Metrics
+
+- Patch generation reached 3/12 (25%). The harness graded all three submissions without infrastructure errors.
+- The resolved Django issues concerned shell execution, the admin app list and syndication comments.
+- In the Flask routes task the Coder saw request and test helpers but lacked the CLI implementation. In Django #11583 retrieval found the auto-reloader file, but the final selection omitted it. These examples suggest two places to investigate, initial retrieval and final context selection.
+
+## Development history
+
+We used the failures below to refine context expansion, ranking, line numbering and the edit prompt. The changes were evaluated together, so the score differences do not isolate any individual change. “Failed” means the harness evaluated a patch and the issue remained unresolved.
+
+| Instance | V1 | V2 | V3 |
+|---|---|---|---|
+| astropy__astropy-12907 | Failed | No patch | Failed |
+| django__django-11099 | Failed | Failed | No patch |
+| django__django-11179 | Failed | Resolved | Resolved |
+| matplotlib__matplotlib-23913 | No patch | No patch | No patch |
+| psf__requests-2674 | Failed | Failed | Failed |
+| pytest-dev__pytest-5221 | No patch | No patch | No patch |
+| scikit-learn__scikit-learn-13439 | Resolved | Resolved | Resolved |
+| sympy__sympy-14774 | No patch | No patch | Resolved |
+
+V1 reports cover [Requests](swebench/repopilot-requests-v1.json), [Django](swebench/repopilot-django-v1.json) and the [final batch](swebench/repopilot-final-batch-v1.json). The V3 Astropy patch illustrates why patch applicability alone is insufficient. It inserted code into a docstring and left executable behavior unchanged.
+
+## How grading works
+
+The [prediction script](../generate_prediction.py) checks out each task's base revision in a temporary workspace, indexes the source, plans the repair, retrieves evidence, expands context and drafts edits. It validates the patch with `git apply --check`. The official harness then runs the submitted patches in Docker. This path does not exercise the full CLI test and reflection loop.
+
+The runs used Python 3.14, Groq GPT-OSS 20B and 120B, and SWE-bench 5.0.2 under WSL2. Generation excluded reference patches. Each issue without a submission counts as unresolved in its selected group. The harness lists other dataset instances as incomplete, so use the saved task IDs to calculate the denominator.
+
+To grade a fresh batch in the activated WSL evaluation environment, set `PREDICTIONS` to the path of its JSONL file and use a unique run ID.
+
+```bash
+python -m swebench.harness.run_evaluation --dataset_name SWE-bench/SWE-bench_Lite --predictions_path "${PREDICTIONS:?Set PREDICTIONS first}" --max_workers 1 --run_id repopilot-recheck
+```
+
+Published reports record outcomes. Regrading the original predictions requires the local JSONL files. New model calls can produce different patches.
+
+## Separate experiments
+
+### Retrieval
 
 Nine selected SWE-bench Lite tasks were evaluated using four
 retrieval configurations.
@@ -40,20 +85,9 @@ Each configuration was executed once per task.
 | Hybrid rerank | 88.9% | 88.9% |
 | Full Navigator | 77.8% | 77.8% |
 
-### Observations
+The [retrieval report](results.md) measures file recall. BM25 led on this sample. A file match alone does not establish that the Coder saw the lines it needed.
 
-BM25 achieved the highest retrieval recall on this subset.
-
-Hybrid retrieval improved top-five recall over vector-only
-retrieval.
-
-Graph-based navigation introduced additional context but did
-not consistently improve retrieval recall.
-
-These results are limited to the selected tasks and should
-not be generalized to the complete SWE-bench dataset.
-
-## 4. Synthetic Autonomous Repair Benchmark
+### Synthetic repairs
 
 Five controlled Python repositories were generated with
 reproducible defects.
@@ -69,223 +103,8 @@ tests for independent verification.
 | Average precision | Resolved | 2915 | 17.09s |
 | Free shipping boundary | Resolved | 2744 | 16.46s |
 
-### Results
+The [synthetic run](repair_results.json) resolved five of five tasks with no observed regressions. Mean CLI time was 16.99 seconds.
 
-| Metric | Value |
-|---|---:|
-| Tasks evaluated | 5 |
-| Tasks resolved | 5 |
-| Resolution rate | 100% |
-| Observed regressions | 0/5 |
-| Recorded tokens | 14,046 |
-| Average CLI execution time | 16.99s |
+### Feedback-assisted Flask repair
 
-The reported run was conducted after correcting a Windows
-output-encoding issue that affected an earlier run.
-
-The synthetic benchmark measures controlled repair capability
-and is separate from real-world issue resolution.
-
-## 5. SWE-bench Lite Evaluation
-
-### Methodology
-
-Eight selected real-world issues were evaluated independently.
-
-The prediction pipeline used:
-
-1. Repository extraction at the specified base commit.
-2. AST parsing and repository indexing.
-3. Issue decomposition through the Planner.
-4. Hybrid retrieval and dependency navigation.
-5. Class-to-method context expansion.
-6. Evidence-grounded candidate generation.
-7. Git patch applicability validation.
-8. External evaluation using the official SWE-bench harness.
-
-Reference solution patches were excluded from candidate
-generation.
-
-Tasks producing no candidate were counted as unresolved.
-
-### Independent Results
-
-| Instance | Patch generated | Resolved |
-|---|---|---|
-| psf__requests-2674 | Yes | No |
-| sympy__sympy-14774 | No | No |
-| django__django-11099 | Yes | No |
-| django__django-11179 | Yes | No |
-| matplotlib__matplotlib-23913 | No | No |
-| pytest-dev__pytest-5221 | No | No |
-| astropy__astropy-12907 | Yes | No |
-| scikit-learn__scikit-learn-13439 | Yes | Yes |
-
-### Aggregate Metrics
-
-| Metric | Result |
-|---|---:|
-| Independent tasks | 8 |
-| Generated patches | 5 |
-| Patch generation rate | 62.5% |
-| Officially resolved tasks | 1 |
-| Overall resolution rate | 12.5% |
-| Resolution among generated patches | 20% |
-
-RepoPilot independently resolved scikit-learn issue #13439
-through an automatically generated implementation of pipeline
-length support.
-
-The result was verified using the official SWE-bench harness.
-
-This evaluation covers a selected eight-task subset and does
-not represent a full SWE-bench Lite score.
-
-## 6. Feedback-Assisted Repair Experiment
-
-### Flask — Issue #4045
-
-The issue required validation of blueprint names containing dots.
-
-The initial candidate located the relevant implementation but
-generated an incorrect exception type.
-
-The first evaluation produced:
-
-| Metric | Result |
-|---|---:|
-| Failure tests passed | 0/2 |
-| Regression tests passed | 50/50 |
-| Resolution | Unresolved |
-
-The Reflector received failure information from the official
-evaluation and generated corrective feedback.
-
-The subsequent candidate updated blueprint and endpoint
-validation using explicit runtime exceptions.
-
-After normalizing patch transport line endings, the official
-evaluation resolved the issue.
-
-| Metric | Result |
-|---|---:|
-| Retry generation time | 12.58s |
-| Retry token usage | 7356 |
-| Official evaluation time | 30.48s |
-| Resolution | Resolved |
-
-This experiment demonstrates feedback-assisted recovery.
-
-Flask is treated as a development example because official
-evaluation feedback informed the retry. It is excluded from
-the independent resolution rate.
-
-## 7. Failure Analysis
-
-The evaluation identified several engineering limitations.
-
-| Failure category | Observation |
-|---|---|
-| Context selection | Relevant implementation chunks omitted |
-| Dependency ranking | Bundled dependencies prioritized |
-| Test-heavy retrieval | Test code consumed generation context |
-| Indentation errors | Generated edits altered control flow |
-| String escaping | Incorrect regular expression escaping |
-| Empty candidates | Model returned no justified edits |
-| Token constraints | Oversized prompts or truncated responses |
-| Platform compatibility | Windows and Linux line-ending differences |
-
-## 8. Post-Benchmark Improvements
-
-Following baseline evaluation, the system introduced:
-
-- Python compilation checks before patch generation.
-- Detection of potentially unsafe return-statement dedentation.
-- Production-first context ranking.
-- Reduced priority for bundled dependencies.
-- Reflection-aware context selection.
-- Additional patch-generation constraints.
-- Regression tests for context ranking and patch correctness.
-
-These changes passed the local regression suite.
-
-Their impact on real-world resolution rates has not yet been
-measured through an independent post-optimization benchmark.
-
-## 9. Software Validation
-
-| Metric | Result |
-|---|---:|
-| Automated tests passed | 206 |
-| Automated tests failed | 0 |
-| Full test suite runtime | 31.90s |
-
-Test coverage includes:
-
-- Repository parsing and indexing
-- Symbol graph construction
-- Retrieval and context selection
-- MCP permissions
-- LLM routing
-- Budget enforcement
-- Patch generation and application
-- Cross-platform line endings
-- Agent orchestration
-- Reflection and verification
-- Sandbox configuration
-- End-to-end repair integration
-
-## 10. Limitations
-
-- Small independently evaluated task subset.
-- Limited evidence of performance across repository types.
-- Dependence on external model availability and rate limits.
-- Incomplete cost measurement.
-- Restricted context budgets.
-- Limited support for complex multi-file changes.
-- Additional security hardening required before accepting
-  arbitrary untrusted repositories.
-- Synthetic benchmark tasks have relatively low complexity.
-
-## 11. Reproducibility
-
-### Run automated tests
-
-    python -m pytest tests -q
-
-### Run synthetic repair benchmark
-
-    python -m eval.repair_benchmark
-
-### Validate SWE-bench task metadata
-
-    python -m eval.validate_swebench
-
-### Inspect an evaluation task
-
-    python -m eval.inspect_swebench --task scikit-learn__scikit-learn-13439
-
-### Generate a candidate prediction
-
-    python -X utf8 -m eval.generate_prediction --task scikit-learn__scikit-learn-13439
-
-Live generation requires configured provider credentials.
-Official grading additionally requires the SWE-bench harness
-and Docker-compatible evaluation environment.
-
-## 12. Evaluation Artifacts
-
-- results.md — Retrieval benchmark
-- repair_results.json — Synthetic repair results
-- swebench_validation.json — Dataset validation
-- swebench/ — Official evaluation reports
-
-## 13. Future Work
-
-- Expand independent evaluation coverage.
-- Improve source localization and context diversity.
-- Introduce stronger semantic patch validation.
-- Improve multi-file repair capabilities.
-- Evaluate post-optimization performance.
-- Build an interactive repair dashboard.
-- Add persistent execution history and observability.
+[Flask #4045 initially failed](swebench/repopilot-flask-v1.json). A [retry](swebench/repopilot-flask-v2-lf.json) used official test feedback and normalized patch line endings. It passed and is excluded from both repair groups.

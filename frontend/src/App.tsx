@@ -5,6 +5,7 @@ import {
   Route,
   Navigate,
   useLocation,
+  useSearchParams,
 } from "react-router-dom"
 
 import {
@@ -32,7 +33,7 @@ import { StatCards } from "@/components/dashboard/StatCards"
 import { RepairTable } from "@/components/dashboard/RepairTable"
 import { NewRepair } from "@/components/repair/NewRepair"
 
-// Lazy-loaded components for smaller initial bundles.
+// Lazy-loaded components
 
 const Analytics = lazy(() =>
   import("@/components/dashboard/Analytics").then((module) => ({
@@ -58,6 +59,12 @@ const SettingsPage = lazy(() =>
   })),
 )
 
+const SweHistory = lazy(() =>
+  import("@/pages/SweHistory"),
+)
+
+// Loading state
+
 function LoadingDashboard() {
   return (
     <div className="space-y-6">
@@ -81,6 +88,8 @@ function LoadingDashboard() {
     </div>
   )
 }
+
+// Error state
 
 function ErrorPanel({
   onRetry,
@@ -113,20 +122,129 @@ function ErrorPanel({
   )
 }
 
+// Repair history navigation
+
+const tabs = [
+  {
+    id: "projects",
+    label: "Projects",
+    description: "Verified and active projects.",
+  },
+  {
+    id: "all",
+    label: "All attempts",
+    description:
+      "Unarchived repairs, including failures and demos.",
+  },
+  {
+    id: "archived",
+    label: "Archived",
+    description:
+      "Restore a repair to return it to history.",
+  },
+  {
+    id: "swe",
+    label: "SWE-bench",
+    description:
+      "Saved SWE-bench Lite results, separate from live repairs.",
+  },
+]
+
+// Repair history page
+
 function HistoryPage() {
-  const [page, setPage] = useState(0)
+  const [params, setParams] = useSearchParams()
+
+  const active =
+    tabs.find(
+      (tab) => tab.id === params.get("view"),
+    ) ?? tabs[0]
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">
+            Repair history
+          </h1>
+
+          <p className="mt-1 text-sm text-muted-foreground">
+            {active.description}
+          </p>
+        </div>
+
+        <div className="inline-flex flex-wrap rounded-xl border bg-muted/50 p-1">
+          {tabs.map((tab) => (
+            <button
+              key={tab.id}
+              aria-pressed={active.id === tab.id}
+              onClick={() =>
+                setParams(
+                  tab.id === "projects"
+                    ? {}
+                    : { view: tab.id },
+                )
+              }
+              className="rounded-lg px-3 py-2 text-sm font-medium aria-pressed:bg-background aria-pressed:text-violet-600 aria-pressed:shadow-sm dark:aria-pressed:text-violet-400"
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {active.id === "swe" ? (
+        <SweHistory />
+      ) : (
+        <LiveHistory />
+      )}
+    </div>
+  )
+}
+
+// Live repair history
+
+function LiveHistory() {
+  const [params, setParams] = useSearchParams()
+
+  const view = params.get("view")
+
+  const archived = view === "archived"
+  const projects = !archived && view !== "all"
+
+  const page = Math.max(
+    0,
+    Math.floor(Number(params.get("page")) || 0),
+  )
+
+  const setPage = (value: number) => {
+    const next = new URLSearchParams(params)
+
+    next.set("page", String(value))
+
+    setParams(next)
+  }
 
   const limit = 25
 
   const repairs = useQuery({
-    queryKey: ["repairs", "history", page],
-    queryFn: () => getRepairs(limit, page * limit),
-    refetchInterval: 10000,
-  })
+    queryKey: [
+      "repairs",
+      "history",
+      page,
+      projects,
+      archived,
+    ],
 
-  const stats = useQuery({
-    queryKey: ["stats"],
-    queryFn: getStats,
+    queryFn: () =>
+      getRepairs(
+        limit + 1,
+        page * limit,
+        undefined,
+        projects,
+        archived,
+      ),
+
     refetchInterval: 10000,
   })
 
@@ -136,39 +254,40 @@ function HistoryPage() {
 
   if (repairs.isError) {
     return (
-      <ErrorPanel onRetry={() => void repairs.refetch()} />
+      <ErrorPanel
+        onRetry={() => void repairs.refetch()}
+      />
     )
   }
 
-  const total = stats.data?.total_repairs
-
   const hasNext =
-    total !== undefined
-      ? (page + 1) * limit < total
-      : repairs.data?.length === limit
+    (repairs.data?.length ?? 0) > limit
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">
-          Repair history
-        </h1>
-
-        <p className="mt-1 text-sm text-muted-foreground">
-          Review previous repair attempts and their outcomes.
-        </p>
-      </div>
-
       <RepairTable
-        repairs={repairs.data ?? []}
+        key={view ?? "projects"}
+        repairs={
+          repairs.data?.slice(0, limit) ?? []
+        }
         history
+        projects={projects}
+        archived={archived}
+        onMoved={() => {
+          if (
+            page &&
+            repairs.data?.length === 1
+          ) {
+            setPage(page - 1)
+          }
+        }}
       />
 
       <div className="flex items-center justify-between">
         <button
           className="secondary-button"
           disabled={page === 0}
-          onClick={() => setPage((value) => value - 1)}
+          onClick={() => setPage(page - 1)}
         >
           <ArrowLeft className="size-4" />
           Previous
@@ -181,7 +300,7 @@ function HistoryPage() {
         <button
           className="secondary-button"
           disabled={!hasNext}
-          onClick={() => setPage((value) => value + 1)}
+          onClick={() => setPage(page + 1)}
         >
           Next
           <ArrowRight className="size-4" />
@@ -191,18 +310,32 @@ function HistoryPage() {
   )
 }
 
+// Main application
+
 export default function App() {
   const [collapsed, setCollapsed] = useState(
-    () => localStorage.getItem("repopilot-sidebar") === "true",
+    () =>
+      localStorage.getItem(
+        "repopilot-sidebar",
+      ) === "true",
   )
 
-  const [mobileOpen, setMobileOpen] = useState(false)
-  const [newRepairOpen, setNewRepairOpen] = useState(false)
+  const [mobileOpen, setMobileOpen] =
+    useState(false)
+
+  const [newRepairOpen, setNewRepairOpen] =
+    useState(false)
+
+  const [includeDemo, setIncludeDemo] =
+    useState(false)
 
   const location = useLocation()
+
   const queryClient = useQueryClient()
 
   const dashboard = location.pathname === "/"
+
+  // Backend health
 
   const health = useQuery({
     queryKey: ["health"],
@@ -211,17 +344,61 @@ export default function App() {
     retry: 1,
   })
 
+  // Dashboard statistics
+
   const stats = useQuery({
-    queryKey: ["stats"],
-    queryFn: getStats,
+    queryKey: ["stats", includeDemo],
+
+    queryFn: () => getStats(!includeDemo),
+
     enabled: dashboard,
+
     refetchInterval: 10000,
   })
 
+  // Dashboard analytics
+
   const repairs = useQuery({
-    queryKey: ["repairs", "dashboard"],
-    queryFn: () => getRepairs(100),
+    queryKey: [
+      "repairs",
+      "dashboard",
+      includeDemo,
+    ],
+
+    queryFn: () =>
+      getRepairs(
+        100,
+        0,
+        undefined,
+        false,
+        undefined,
+        !includeDemo,
+      ),
+
     enabled: dashboard,
+
+    refetchInterval: 10000,
+  })
+
+  // Recent project repairs
+
+  const recent = useQuery({
+    queryKey: [
+      "repairs",
+      "recent-projects",
+    ],
+
+    queryFn: () =>
+      getRepairs(
+        6,
+        0,
+        undefined,
+        true,
+        false,
+      ),
+
+    enabled: dashboard,
+
     refetchInterval: 10000,
   })
 
@@ -230,9 +407,13 @@ export default function App() {
     health.data.database === "connected" &&
     !health.isError
 
+  // Refresh application data
+
   function refresh() {
     void queryClient.invalidateQueries()
   }
+
+  // Sidebar controls
 
   function toggleSidebar() {
     const next = !collapsed
@@ -245,10 +426,14 @@ export default function App() {
     )
   }
 
+  // New repair modal
+
   function openRepair() {
     setMobileOpen(false)
     setNewRepairOpen(true)
   }
+
+  // Current page title
 
   const title = dashboard
     ? "Dashboard"
@@ -268,6 +453,8 @@ export default function App() {
       year: "numeric",
     }),
   )
+
+  // Dashboard content
 
   const dashboardContent =
     stats.isLoading || repairs.isLoading ? (
@@ -299,12 +486,38 @@ export default function App() {
           </button>
         </div>
 
+        <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+          <span className="text-muted-foreground">
+            {includeDemo
+              ? "All repair statistics"
+              : "Project statistics"}
+            {" · "}
+            Includes failures and archived attempts
+          </span>
+
+          <label className="inline-flex cursor-pointer items-center gap-2 font-medium">
+            <input
+              type="checkbox"
+              className="size-4 accent-violet-600"
+              checked={includeDemo}
+              onChange={(event) =>
+                setIncludeDemo(
+                  event.target.checked,
+                )
+              }
+            />
+
+            Include demo runs
+          </label>
+        </div>
+
         <StatCards stats={stats.data} />
 
         <Suspense
           fallback={
             <div className="grid gap-5 xl:grid-cols-[1.8fr_1fr]">
               <div className="panel h-96 animate-pulse bg-muted" />
+
               <div className="panel h-96 animate-pulse bg-muted" />
             </div>
           }
@@ -315,9 +528,20 @@ export default function App() {
           />
         </Suspense>
 
-        <RepairTable repairs={repairs.data} />
+        {recent.isError ? (
+          <ErrorPanel onRetry={refresh} />
+        ) : (
+          recent.data && (
+            <RepairTable
+              projects
+              repairs={recent.data}
+            />
+          )
+        )}
       </div>
     )
+
+  // Application layout and routing
 
   return (
     <div className="min-h-screen bg-background">
@@ -366,7 +590,9 @@ export default function App() {
               <Route
                 path="/repairs/:id"
                 element={
-                  <RepairDetails key={location.pathname} />
+                  <RepairDetails
+                    key={location.pathname}
+                  />
                 }
               />
 
@@ -382,7 +608,9 @@ export default function App() {
 
               <Route
                 path="*"
-                element={<Navigate to="/" replace />}
+                element={
+                  <Navigate to="/" replace />
+                }
               />
             </Routes>
           </Suspense>

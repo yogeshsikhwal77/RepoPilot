@@ -1,4 +1,4 @@
-"""Task graph topological scheduler and parallel Retriever + Navigator dispatcher[cite: 2]."""
+"""Task graph topological scheduler and parallel Retriever + Navigator dispatcher."""
 from __future__ import annotations
 
 from collections import deque
@@ -13,7 +13,7 @@ class DependencyCycleError(ValueError):
 
 
 class TaskScheduler:
-    """Orders TaskNodes by dependency and runs Retriever + Navigator concurrently[cite: 2]."""
+    """Orders TaskNodes by dependency and runs Retriever + Navigator concurrently."""
 
     def __init__(
         self,
@@ -65,7 +65,7 @@ class TaskScheduler:
         return batches
 
     def is_within_budget(self, state: AgentState) -> bool:
-        """Check against Vibhav-j's budget manager if provided, else use sensible defaults."""
+        """Use the supplied budget manager when available, otherwise use defaults."""
         if self.budget_manager is None:
             return True
 
@@ -147,7 +147,7 @@ class TaskScheduler:
         }
 
     def gather_evidence_parallel(self, state: AgentState) -> dict[str, Any]:
-        """Run Retriever and Navigator in parallel across ready TaskNodes and return deltas[cite: 2]."""
+        """Run Retriever and Navigator in parallel across ready TaskNodes and return deltas."""
         if not self.is_within_budget(state):
             return {
                 "collected_evidence": [],

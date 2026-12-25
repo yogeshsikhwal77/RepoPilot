@@ -1,7 +1,11 @@
 import { useState } from "react"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
+import { toast } from "sonner"
 import { Link } from "react-router-dom"
 
 import {
+  Archive,
+  ArchiveRestore,
   Search,
   GitBranch,
   ArrowUpRight,
@@ -12,6 +16,8 @@ import {
 import { StatusBadge } from "@/components/shared/StatusBadge"
 
 import {
+  setArchived,
+  getApiError,
   formatDate,
   formatDuration,
   formatNumber,
@@ -22,14 +28,31 @@ import type { Repair } from "@/types"
 interface Props {
   repairs: Repair[]
   history?: boolean
+  projects?: boolean
+  archived?: boolean
+  onMoved?: () => void
 }
 
 export function RepairTable({
   repairs,
   history = false,
+  projects = false,
+  archived = false,
+  onMoved,
 }: Props) {
   const [search, setSearch] = useState("")
   const [status, setStatus] = useState("all")
+
+  const client = useQueryClient()
+  const move = useMutation({
+    mutationFn: setArchived,
+    onSuccess: async (_, input) => {
+      toast.success(input.archived ? "Repair archived" : "Repair restored")
+      await client.invalidateQueries({ queryKey: ["repairs"] })
+      onMoved?.()
+    },
+    onError: error => toast.error(getApiError(error)),
+  })
 
   const filtered = repairs.filter((repair) => {
     const query = search.trim().toLowerCase()
@@ -52,19 +75,19 @@ export function RepairTable({
       <div className="flex flex-wrap items-center justify-between gap-4 p-6">
         <div>
           <h2 className="section-heading">
-            {history ? "Repair history" : "Recent repairs"}
+            {history ? "Results" : "Recent project repairs"}
           </h2>
 
           <p className="section-description">
             {history
-              ? `${filtered.length} matching jobs on this page`
-              : "Latest repository repair executions"}
+              ? `${filtered.length} matching ${filtered.length === 1 ? "job" : "jobs"} on this page`
+              : "Verified and active projects"}
           </p>
         </div>
 
         {!history && (
           <Link
-            to="/history"
+            to="/history?view=all"
             className="flex items-center gap-1.5 text-sm font-medium text-violet-600 dark:text-violet-400"
           >
             View all
@@ -97,9 +120,11 @@ export function RepairTable({
             <option value="verified">Verified</option>
             <option value="running">Running</option>
             <option value="queued">Queued</option>
-            <option value="failed">Failed</option>
-            <option value="rejected">Rejected</option>
-            <option value="cancelled">Cancelled</option>
+            {!projects && <>
+              <option value="failed">Failed</option>
+              <option value="rejected">Rejected</option>
+              <option value="cancelled">Cancelled</option>
+            </>}
           </select>
         </div>
       )}
@@ -117,7 +142,7 @@ export function RepairTable({
           <p className="text-xs text-muted-foreground">
             {repairs.length
               ? "Try adjusting your filters."
-              : "Submit your first repair to get started."}
+              : archived ? "Archived repairs will appear here." : projects ? "See All attempts for demos and unsuccessful repairs." : "Submit your first repair to get started."}
           </p>
         </div>
       ) : (
@@ -191,7 +216,15 @@ export function RepairTable({
                     {formatDate(repair.created_at)}
                   </td>
 
-                  <td className="px-5 py-4">
+                  <td className="whitespace-nowrap px-5 py-4">
+                    {history && !["queued", "running"].includes(repair.status) && (
+                      <button type="button" disabled={move.isPending}
+                        className="inline-flex items-center gap-1 rounded-lg p-2 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
+                        onClick={() => move.mutate({ id: repair.id, archived: !archived })}>
+                        {archived ? <ArchiveRestore className="size-4" /> : <Archive className="size-4" />}
+                        {archived ? "Restore" : "Archive"}
+                      </button>
+                    )}
                     <Link
                       to={`/repairs/${repair.id}`}
                       aria-label="View repair details"

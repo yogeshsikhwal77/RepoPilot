@@ -2,7 +2,7 @@
 - TesterAgent (`src/repopilot/agents/tester.py`)
 - TaskScheduler (`src/repopilot/orchestrator/scheduler.py`)
 - RepoPilotOrchestrator (`src/repopilot/orchestrator/graph.py`)
-- Friday E2E milestone on `tests/fixtures/sample_repo`[cite: 1, 2]
+- Friday E2E milestone on `tests/fixtures/sample_repo`
 """
 from __future__ import annotations
 

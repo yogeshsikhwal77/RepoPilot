@@ -120,14 +120,14 @@ export function BenchmarksPage() {
     {
       title: "SWE-bench resolution",
       value: `${rate.toFixed(1)}%`,
-      description: `${independentResolved}/${independent.length} independent tasks`,
+      description: `${independentResolved}/${independent.length} held-out tasks`,
       icon: Trophy,
       color: "text-violet-500 bg-violet-500/10",
     },
     {
       title: "Patch generation",
       value: `${generated}/${independent.length}`,
-      description: "Independent candidates",
+      description: "Held-out candidates",
       icon: GitBranch,
       color: "text-blue-500 bg-blue-500/10",
     },
@@ -190,10 +190,10 @@ export function BenchmarksPage() {
       <div className="panel flex items-start gap-3 border-violet-500/20 bg-violet-500/5 p-4">
         <Info className="mt-0.5 size-4 shrink-0 text-violet-500" />
         <p className="text-xs leading-relaxed text-muted-foreground">
-          These are historical evaluation results on selected tasks,
-          not a full SWE-bench Lite score. Subsequent agent improvements
-          have not yet been independently re-evaluated. The Flask
-          feedback-assisted experiment is excluded from the independent score.
+          V3 resolved 3 of 8 development tasks. The SWE-bench cards cover the
+          separate 12-task holdout, including nine Django issues. Tasks without
+          patches count as unresolved. The Flask retry used test feedback and
+          is reported separately.
         </p>
       </div>
 
@@ -318,10 +318,10 @@ export function BenchmarksPage() {
         <div className="p-6">
           <h2 className="section-heading flex items-center gap-2">
             <Trophy className="size-5 text-amber-500" />
-            SWE-bench Lite — Independent results
+            SWE-bench Lite — V3 held-out results
           </h2>
           <p className="section-description">
-            Real-world repository issues evaluated independently
+            Submitted patches were graded with the official harness
           </p>
         </div>
 

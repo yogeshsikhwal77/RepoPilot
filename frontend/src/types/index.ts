@@ -61,6 +61,7 @@ export interface RepairDetail extends Repair {
 }
 
 export interface RepairRequest {
+  folder_token?: string
   repo_name: string
   issue: string
 }

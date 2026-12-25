@@ -22,6 +22,12 @@ def client(tmp_path, monkeypatch):
         {"demo_repo": repo},
     )
 
+    monkeypatch.setattr(
+        repositories,
+        "WORKSPACE_ROOT",
+        tmp_path / "workspaces",
+    )
+
     app = create_app(
         db_path=tmp_path / "test.db"
     )
@@ -31,7 +37,6 @@ def client(tmp_path, monkeypatch):
         base_url="http://localhost",
     ) as test_client:
         yield test_client
-
 
 def successful_repair(repo_path, issue):
     return {
@@ -250,3 +255,25 @@ def test_dashboard_updates(client, monkeypatch):
     assert stats["verified_repairs"] == 1
     assert stats["success_rate"] == 100.0
     assert stats["total_tokens"] == 2500
+
+def test_workspace_discovery(client):
+    root = repositories.WORKSPACE_ROOT
+
+    (root / "calculator").mkdir(parents=True)
+    (root / ".hidden").mkdir()
+    (root / "notes.txt").touch()
+
+    response = client.get("/api/repositories")
+
+    assert response.status_code == 200
+
+    assert response.json() == [
+        {
+            "name": "demo_repo",
+            "available": True,
+        },
+        {
+            "name": "calculator",
+            "available": True,
+        },
+    ]
